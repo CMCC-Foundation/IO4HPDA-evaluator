@@ -1,4 +1,4 @@
-from .task import BenchmarkTask
+from .task import IO4HPDATask
 import time
 from datetime import datetime
 import json
@@ -7,7 +7,7 @@ import tomllib
 
 class IO4HPDAFramework:
     
-    def __init__(self, tasks: list[BenchmarkTask], name='Benchmark'):
+    def __init__(self, tasks: list[IO4HPDATask], name='Benchmark'):
         self.name = name
         self.results = []
         self.tasks = tasks

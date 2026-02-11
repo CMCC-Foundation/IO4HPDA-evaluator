@@ -1,4 +1,4 @@
-from .framework import BenchmarkFramework
-from .task import BenchmarkTask
+from .framework import IO4HPDAFramework
+from .task import IO4HPDATask
 
-__all__ = ["BenchmarkFramework", "BenchmarkTask"]
+__all__ = ["IO4HPDAFramework", "IO4HPDATask"]
