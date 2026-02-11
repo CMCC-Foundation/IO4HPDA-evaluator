@@ -1,0 +1,97 @@
+from .task import BenchmarkTask
+import time
+from datetime import datetime
+import json
+from pathlib import Path
+import tomllib
+
+class IO4HPDAFramework:
+    
+    def __init__(self, tasks: list[BenchmarkTask], name='Benchmark'):
+        self.name = name
+        self.results = []
+        self.tasks = tasks
+        self.log_filename = ''
+    
+    def run_task(self, iterations=1):
+        for t in self.tasks:
+            print(f"[*] Start Benchmark: {t.name} ({iterations} iterations)")
+            
+            t.setup()
+            
+            task_metrics = []
+            
+            for i in range(iterations):
+
+                running_time = -time.perf_counter_ns()
+                
+                t.run()
+
+                running_time  += time.perf_counter_ns()
+                task_metrics.append({
+                    "iteration": i + 1,
+                    "running_time_sec": running_time / 10**9,
+                })
+
+            print(f"[+] Benchmark {t.name} completed")
+            print(f"[*] Cleaning up")
+            t.teardown()
+            print(f"[+] Clean-up completed")
+
+            final_res = {
+                "benchmark_name": self.name,
+                "task_name": t.name,
+                "timestamp": datetime.now().isoformat(),
+                "results": task_metrics
+            }
+            self.results.append(final_res)
+        self._log_to_file()
+
+    def run_matrix_benchmark(self, iterations=1, configs=[]):
+        
+        if isinstance(configs, str|Path):
+            with open(configs, "rb") as f:
+                data = tomllib.load(f)
+            configs = data.get('configs', [])
+        
+
+        for t in self.tasks:
+            for c in configs:
+                print(f"[*] Starting Benchmark: {t.name} ({iterations} iterations) with config {c}")
+                t.setup(**c)
+                task_metrics = []
+            
+                for i in range(iterations):
+
+                    running_time = -time.perf_counter_ns()
+                    
+                    t.run()
+
+                    running_time  += time.perf_counter_ns()
+                    task_metrics.append({
+                        "iteration": i + 1,
+                        "running_time_sec": running_time / 10**9,
+                    })
+
+                print(f"[+] Benchmark {t.name} completed")
+                print(f"[*] Cleaning up")
+                t.teardown()
+                print(f"[+] Clean-up completed")
+
+                final_res = {
+                    "benchmark_name": self.name,
+                    "task_name": t.name,
+                    "timestamp": datetime.now().isoformat(),
+                    "results": task_metrics,
+                    "config": c
+                }
+                self.results.append(final_res)
+        self._log_to_file()
+
+
+    def _log_to_file(self):
+        self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"
+        with open(self.log_filename, 'w') as f:
+            json.dump(self.results, f, indent=4)
+        print(f"[+] Results stored at: {self.log_filename}")
+        
