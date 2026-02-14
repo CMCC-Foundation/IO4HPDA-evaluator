@@ -38,7 +38,7 @@ class OphidiaTask(IO4HPDATask):
         self.wf.submit(exec_mode="sync")
 
     def teardown(self):
-        if container:
+        if self.container:
             self.cli.submit("oph_deletecontainer force=yes;container=" + self.container + ";", display=True)
         self.cli.submit("oph_cluster host_partition=" + self.partition + ";action=undeploy;exec_mode=sync;", display=True)
 
