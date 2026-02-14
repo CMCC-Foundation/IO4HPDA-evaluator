@@ -3,7 +3,6 @@ import time
 from datetime import datetime
 import json
 from pathlib import Path
-import tomllib
 
 class IO4HPDAFramework:
     
@@ -51,9 +50,13 @@ class IO4HPDAFramework:
         
         if isinstance(configs, str|Path):
             with open(configs, "rb") as f:
-                data = tomllib.load(f)
+                try:
+                    import tomllib
+                    data = tomllib.load(f)
+                except ImportError:
+                    import tomli
+                    data = tomli.load(f)
             configs = data.get('configs', [])
-        
 
         for t in self.tasks:
             for c in configs:
@@ -94,4 +97,3 @@ class IO4HPDAFramework:
         with open(self.log_filename, 'w') as f:
             json.dump(self.results, f, indent=4)
         print(f"[+] Results stored at: {self.log_filename}")
-        
