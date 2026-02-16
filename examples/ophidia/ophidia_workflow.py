@@ -56,9 +56,13 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.task.setup(self.client)
         rthreads = 0
         while rthreads < self.threads:
+            n0 = "no" if rthreads == 0 else str(rthreads)
+            n1 = "s" if rthreads > 1 else ""
+			n2 = "are" if rthreads > 1 else "is"
+            print(f"[*] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
             time.sleep(5)
             self.client.submit("oph_cluster exec_mode=sync;")
-            rthreads = self.client.deserialize_response()['response'][0]['objcontent'][0]['rowvalues'][0][2]
+            rthreads = int(self.client.deserialize_response()['response'][0]['objcontent'][0]['rowvalues'][0][2])
 
     def teardown(self):
         if self.container:
