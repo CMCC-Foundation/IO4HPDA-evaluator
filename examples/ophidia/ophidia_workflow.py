@@ -10,7 +10,7 @@ import sys
 
 class OphidiaTask(IO4HPDATask):
     def __init__(self, experiment):
-        self.super().__init__()
+        super().__init__()
         self.exp = experiment
         self.wf = None
 
@@ -45,7 +45,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.container = config['container']
         self.cli = Client(server=self.server, read_env=True, project=self.project)
         self.cli.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;", display=True)
-        task.setup(self.cli)
+        self.task.setup(self.cli)
         time.sleep(20) # TODO
 
     def teardown(self):
@@ -105,7 +105,7 @@ to = exp.newTask(name="Count the tropical nights per year",
 print("Workflow validity: " + str(exp.check(display=display)))
 
 ophidia_task = OphidiaTask(experiment=exp)
-ophidia_env = OphidiaEnv(name=input_data_type, threads=nthreads, server=server, container=container)
+ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 framework = IO4HPDAFramework([ophidia_env])
 
 framework.run_task(iterations=1)

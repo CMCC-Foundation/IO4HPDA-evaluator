@@ -14,7 +14,8 @@ class IO4HPDAFramework:
     
     def run_task(self, iterations=1):
         for t in self.tasks:
-            print(f"[*] Start Benchmark: {t.name} ({iterations} iterations)")
+            nn = "s" if iterations > 1 else ""
+            print(f"[*] Start Benchmark: {t.name} ({iterations} iteration{nn})")
             
             t.setup()
             
@@ -60,7 +61,8 @@ class IO4HPDAFramework:
 
         for t in self.tasks:
             for c in configs:
-                print(f"[*] Starting Benchmark: {t.name} ({iterations} iterations) with config {c}")
+                nn = "s" if iterations > 1 else ""
+                print(f"[*] Starting Benchmark: {t.name} ({iterations} iteration{nn}) with config {c}")
                 t.setup(**c)
                 task_metrics = []
             
