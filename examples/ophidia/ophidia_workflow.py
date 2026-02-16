@@ -2,49 +2,56 @@
 
 from IO4HPDA import IO4HPDATask
 from IO4HPDA import IO4HPDAFramework
+from IO4HPDA import IO4HPDAEnvironment
 
 from pyophidia import Client, Experiment, Workflow
 import time
 import sys
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name="Ophidia Task", threads=1, server="127.0.0.1", experiment=None, container=None):
-        super().__init__()
-        self.name = name
-        self.threads = threads
-        self.server = server
-        self.project = "R000"
-        self.partition = "mypartition"
-        self.container = container
+    def __init__(self, experiment):
+        self.super().__init__()
         self.exp = experiment
-        self.cli = None
         self.wf = None
 
-    def setup(self, **config):
-        # config override from config file if set
-        if config != {}:
-            self.threads = config['threads']
-            self.server = config['server']
-            self.project = config['project']
-            self.partition = config['partition']
-            self.container = config['container']
-        self.cli = Client(server=self.server, read_env=True, project=self.project)
-        self.cli.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;", display=True)
-        Workflow.setclient(self.cli)
+    def setup(self, client):
+        Workflow.setclient(client)
         self.wf = Workflow(self.exp)
-        time.sleep(20) # TODO
 
     def run(self):
         self.wf.submit(exec_mode="sync")
+
+class OphidiaEnv(IO4HPDAEnvironment):
+    def __init__(self, task, name="Ophidia", threads=1, server="127.0.0.1", container=None):
+        super().__init__(task)
+        self.name = name
+        self.threads = threads
+        self.server = server
+        self.container = container
+        self.project = "R000"
+        self.partition = "mypartition"
+
+    def setup(self, **config):
+        # config override from config file if set
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['server']:
+            self.server = config['server']
+        if config != {} and config['project']:
+            self.project = config['project']
+        if config != {} and config['partition']:
+            self.partition = config['partition']
+        if config != {} and config['container']:
+            self.container = config['container']
+        self.cli = Client(server=self.server, read_env=True, project=self.project)
+        self.cli.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;", display=True)
+        task.setup(self.cli)
+        time.sleep(20) # TODO
 
     def teardown(self):
         if self.container:
             self.cli.submit("oph_deletecontainer force=yes;container=" + self.container + ";", display=True)
         self.cli.submit("oph_cluster host_partition=" + self.partition + ";action=undeploy;exec_mode=sync;", display=True)
-
-
-
-
 
 # Main
 
@@ -97,8 +104,9 @@ to = exp.newTask(name="Count the tropical nights per year",
                 dependencies={tn:'cube'})
 print("Workflow validity: " + str(exp.check(display=display)))
 
-ophidia_task = OphidiaTask(input_data_type, threads=nthreads, server=server, experiment=exp, container=container)
-framework = IO4HPDAFramework([ophidia_task])
+ophidia_task = OphidiaTask(experiment=exp)
+ophidia_env = OphidiaEnv(name=input_data_type, threads=nthreads, server=server, container=container)
+framework = IO4HPDAFramework([ophidia_env])
 
 framework.run_task(iterations=1)
 
