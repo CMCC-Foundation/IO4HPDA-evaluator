@@ -51,23 +51,27 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.partition = config['partition']
         if config != {} and config['container']:
             self.container = config['container']
-        self.client = Client(server=self.server, read_env=True, project=self.project)
-        self.client.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;")
+        self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
         self.task.setup(self.client)
+        n1 = "s" if self.threads > 1 else ""
+        print(f"[+] Starting {self.threads} I/O server{n1}")
+        self.client.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;")
         rthreads = 0
         while rthreads < self.threads:
             n0 = "no" if rthreads == 0 else str(rthreads)
             n1 = "s" if rthreads > 1 else ""
             n2 = "are" if rthreads > 1 else "is"
-            print(f"[*] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
+            print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
             time.sleep(5)
             self.client.submit("oph_cluster exec_mode=sync;")
             rthreads = int(self.client.deserialize_response()['response'][0]['objcontent'][0]['rowvalues'][0][2])
+        print(f"[+] All the I/O servers are running")
 
     def teardown(self):
         if self.container:
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
         self.client.submit("oph_cluster host_partition=" + self.partition + ";action=undeploy;exec_mode=sync;")
+        print(f"[+] All the I/O servers are stopped")
 
 # Main
 
@@ -112,7 +116,7 @@ to = exp.newTask(name="Count the tropical nights per year",
                 operator="oph_reduce2",
                 arguments={"operation": "sum", "concept_level": "y", "description": "Number of tropical nights"},
                 dependencies={tn:'cube'})
-print("Ophidia experiment validity: " + str(exp.check(display=display)))
+print("[+] Ophidia experiment validity: " + str(exp.check(display=display)))
 
 task_list = []
 
