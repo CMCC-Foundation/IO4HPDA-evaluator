@@ -57,24 +57,18 @@ class OphidiaEnv(IO4HPDAEnvironment):
 
 # Input arguments
 server = str(sys.argv[1]) if len(sys.argv) > 1 else "127.0.0.1"
-nthreads = 16
-input_data_type = "NetCDF v4"
-suffix = "rechunked_400chunks"
-print("Starting workflow with parameters: " + str(nthreads) + " '" + input_data_type + "' " + suffix)
 
 # Input parameters
+nthreads = 16
+suffix = "rechunked_400chunks"
 input_variable="T_2M"
-if "NetCDF" in input_data_type:
-    input_dataset="/path/to/datasets/era5_downscaled_" + suffix + ".nc"
-else:
-    input_dataset="file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr"
 output_dataset="/path/to/data/tropical_night.nc"
 display=False
 on_exit_action="nop" # "oph_deletecontainer"
 temp_ref=25 # °C
 container="esiwace3"
 
-# Experiment
+# Tropical Nights
 exp = Experiment(name="Esiwace3 Tropical Nights",
                 author="CMCC",
                 abstract="This workflow evaluate the number of tropical nights per year using PyOphidia",
@@ -104,9 +98,20 @@ to = exp.newTask(name="Count the tropical nights per year",
                 dependencies={tn:'cube'})
 print("Workflow validity: " + str(exp.check(display=display)))
 
-ophidia_task = OphidiaTask(experiment=exp)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-framework = IO4HPDAFramework([ophidia_env])
+input_data_type = "NetCDF v4"
+input_dataset="/path/to/datasets/era5_downscaled_" + suffix + ".nc"
+ophidia_task1 = OphidiaTask(experiment=exp)
+ophidia_env1 = OphidiaEnv(ophidia_task1, name=input_data_type, threads=nthreads, server=server, container=container)
 
+input_data_type = "Zarr v2"
+input_dataset="file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr"
+for i, s in enumerate(ti.arguments):
+    if s.startswith("input="):
+        strings[i] = input_dataset
+        break
+ophidia_task2 = OphidiaTask(experiment=exp)
+ophidia_env2 = OphidiaEnv(ophidia_task2, name=input_data_type, threads=nthreads, server=server, container=container)
+
+framework = IO4HPDAFramework([ophidia_env1 ophidia_env2])
 framework.run_task(iterations=1)
 
