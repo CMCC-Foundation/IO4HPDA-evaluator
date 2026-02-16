@@ -9,12 +9,19 @@ import time
 import sys
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, experiment):
+    def __init__(self, input_data, input_tasks, experiment):
         super().__init__()
+        self.input_data = input_data
+        self.input_tasks = input_tasks
         self.exp = experiment
         self.wf = None
 
     def setup(self, client):
+        for i, task in enumerate(self.input_tasks):
+            for j, s in enumerate(task.arguments):
+                if s.startswith("input="):
+                    task.arguments[j] = "input=" + self.input_data[i]
+                    break
         Workflow.setclient(client)
         self.wf = Workflow(self.exp)
 
@@ -82,7 +89,7 @@ tc = exp.newTask(name="Create a work container",
                 arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
 ti = exp.newTask(name="Import data",
                 operator="oph_importnc2",
-                arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "input": "none", "container": container, "nfrag": "1", "description": "Raw data"},
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "container": container, "nfrag": "1", "description": "Raw data"},
                 dependencies={tc:''})
 te = exp.newTask(name="Take the minumum value per day",
                 operator="oph_reduce2",
@@ -101,22 +108,14 @@ print("Workflow validity: " + str(exp.check(display=display)))
 task_list = []
 
 input_data_type = "NetCDF v4"
-input_dataset="/path/to/datasets/era5_downscaled_" + suffix + ".nc"
-for i, s in enumerate(ti.arguments):
-    if s.startswith("input="):
-        ti.arguments[i] = input_dataset
-        break
-ophidia_task = OphidiaTask(experiment=exp)
+input_dataset=["/path/to/datasets/era5_downscaled_" + suffix + ".nc"]
+ophidia_task = OphidiaTask(input_dataset, [ti], exp)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 task_list.append(ophidia_env)
 
 input_data_type = "Zarr v2"
-input_dataset="file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr"
-for i, s in enumerate(ti.arguments):
-    if s.startswith("input="):
-        ti.arguments[i] = input_dataset
-        break
-ophidia_task = OphidiaTask(experiment=exp)
+input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr"]
+ophidia_task = OphidiaTask(input_dataset, [ti], exp)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 task_list.append(ophidia_env)
 
