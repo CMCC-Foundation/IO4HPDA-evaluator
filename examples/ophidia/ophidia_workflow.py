@@ -82,7 +82,7 @@ tc = exp.newTask(name="Create a work container",
                 arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
 ti = exp.newTask(name="Import data",
                 operator="oph_importnc2",
-                arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "input": input_dataset, "container": container, "nfrag": "1", "description": "Raw data"},
+                arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "input": "none", "container": container, "nfrag": "1", "description": "Raw data"},
                 dependencies={tc:''})
 te = exp.newTask(name="Take the minumum value per day",
                 operator="oph_reduce2",
@@ -98,10 +98,17 @@ to = exp.newTask(name="Count the tropical nights per year",
                 dependencies={tn:'cube'})
 print("Workflow validity: " + str(exp.check(display=display)))
 
+task_list = []
+
 input_data_type = "NetCDF v4"
 input_dataset="/path/to/datasets/era5_downscaled_" + suffix + ".nc"
-ophidia_task1 = OphidiaTask(experiment=exp)
-ophidia_env1 = OphidiaEnv(ophidia_task1, name=input_data_type, threads=nthreads, server=server, container=container)
+for i, s in enumerate(ti.arguments):
+    if s.startswith("input="):
+        strings[i] = input_dataset
+        break
+ophidia_task = OphidiaTask(experiment=exp)
+ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
+task_list.append(ophidia_env)
 
 input_data_type = "Zarr v2"
 input_dataset="file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr"
@@ -109,9 +116,10 @@ for i, s in enumerate(ti.arguments):
     if s.startswith("input="):
         strings[i] = input_dataset
         break
-ophidia_task2 = OphidiaTask(experiment=exp)
-ophidia_env2 = OphidiaEnv(ophidia_task2, name=input_data_type, threads=nthreads, server=server, container=container)
+ophidia_task = OphidiaTask(experiment=exp)
+ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
+task_list.append(ophidia_env)
 
-framework = IO4HPDAFramework([ophidia_env1 ophidia_env2])
+framework = IO4HPDAFramework(task_list)
 framework.run_task(iterations=1)
 
