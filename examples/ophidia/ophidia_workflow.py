@@ -54,8 +54,8 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.client = Client(server=self.server, read_env=True, project=self.project)
         self.client.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;")
         self.task.setup(self.client)
-        rthread = 0
-        while rthread < self.threads:
+        rthreads = 0
+        while rthreads < self.threads:
             time.sleep(5)
             self.client.submit("oph_cluster exec_mode=sync;")
             rthreads = self.client.deserialize_response()['response'][0]['objcontent'][0]['rowvalues'][0][2]
