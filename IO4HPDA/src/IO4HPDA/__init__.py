@@ -1,4 +1,5 @@
 from .framework import IO4HPDAFramework
 from .task import IO4HPDATask
+from .environment import IO4HPDAEnvironment
 
-__all__ = ["IO4HPDAFramework", "IO4HPDATask"]
+__all__ = ["IO4HPDAFramework", "IO4HPDATask", "IO4HPDAEnvironment"]

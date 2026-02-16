@@ -1,12 +1,12 @@
-from .task import IO4HPDATask
+
 import time
 from datetime import datetime
 import json
 from pathlib import Path
-
+from .environment import IO4HPDAEnvironment
 class IO4HPDAFramework:
     
-    def __init__(self, tasks: list[IO4HPDATask], name='Benchmark'):
+    def __init__(self, tasks: list[IO4HPDAEnvironment], name='Benchmark'):
         self.name = name
         self.results = []
         self.tasks = tasks

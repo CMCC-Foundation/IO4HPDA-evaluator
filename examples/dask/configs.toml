@@ -1,0 +1,21 @@
+[[configs]]
+cores = 64
+local = false
+memory_limit = "480G"
+nodes = 1
+chunk_layout = "5478, 136, 107"
+chunk_size = "304MB"
+chunk_number = "400"
+operation = "Anomaly"
+library = "Xarray"
+
+[[configs]]
+cores = 32
+local = false
+memory_limit = "480G"
+nodes = 1
+chunk_layout = "5478, 136, 107"
+chunk_size = "304MB"
+chunk_number = "400"
+operation = "Anomaly"
+library = "Xarray"
