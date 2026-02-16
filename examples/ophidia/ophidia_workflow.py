@@ -13,8 +13,8 @@ class OphidiaTask(IO4HPDATask):
         super().__init__()
         self.input_data = input_data
         self.input_tasks = input_tasks
-        self.exp = experiment
-        self.wf = None
+        self.experiment = experiment
+        self.workflow = None
 
     def setup(self, client):
         for i, task in enumerate(self.input_tasks):
@@ -23,10 +23,10 @@ class OphidiaTask(IO4HPDATask):
                     task.arguments[j] = "input=" + self.input_data[i]
                     break
         Workflow.setclient(client)
-        self.wf = Workflow(self.exp)
+        self.workflow = Workflow(self.experiment)
 
     def run(self):
-        self.wf.submit(exec_mode="sync")
+        self.workflow.submit(exec_mode="sync")
 
 class OphidiaEnv(IO4HPDAEnvironment):
     def __init__(self, task, name="Ophidia", threads=1, server="127.0.0.1", container=None):
@@ -37,6 +37,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.container = container
         self.project = "R000"
         self.partition = "mypartition"
+        self.client = None
 
     def setup(self, **config):
         # config override from config file if set
@@ -50,15 +51,19 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.partition = config['partition']
         if config != {} and config['container']:
             self.container = config['container']
-        self.cli = Client(server=self.server, read_env=True, project=self.project)
-        self.cli.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;", display=True)
-        self.task.setup(self.cli)
-        time.sleep(20) # TODO
+        self.client = Client(server=self.server, read_env=True, project=self.project)
+        self.client.submit("oph_cluster host_partition=" + self.partition + ";nhost=1;ndbms=" + str(self.threads) + ";action=deploy;exec_mode=async;")
+        self.task.setup(self.client)
+        rthread = 0
+        while rthread < self.threads:
+            time.sleep(5)
+            self.client.submit("oph_cluster exec_mode=sync;")
+            rthreads = self.client.deserialize_response()['response'][0]['objcontent'][0]['rowvalues'][0][2]
 
     def teardown(self):
         if self.container:
-            self.cli.submit("oph_deletecontainer force=yes;container=" + self.container + ";", display=True)
-        self.cli.submit("oph_cluster host_partition=" + self.partition + ";action=undeploy;exec_mode=sync;", display=True)
+            self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
+        self.client.submit("oph_cluster host_partition=" + self.partition + ";action=undeploy;exec_mode=sync;")
 
 # Main
 
@@ -103,7 +108,7 @@ to = exp.newTask(name="Count the tropical nights per year",
                 operator="oph_reduce2",
                 arguments={"operation": "sum", "concept_level": "y", "description": "Number of tropical nights"},
                 dependencies={tn:'cube'})
-print("Workflow validity: " + str(exp.check(display=display)))
+print("Ophidia experiment validity: " + str(exp.check(display=display)))
 
 task_list = []
 
