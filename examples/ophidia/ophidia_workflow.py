@@ -104,7 +104,7 @@ input_data_type = "NetCDF v4"
 input_dataset="/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc"
 for i, s in enumerate(ti.arguments):
     if s.startswith("input="):
-        strings[i] = input_dataset
+        ti.arguments[i] = input_dataset
         break
 ophidia_task = OphidiaTask(experiment=exp)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
@@ -114,7 +114,7 @@ input_data_type = "Zarr v2"
 input_dataset="file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr"
 for i, s in enumerate(ti.arguments):
     if s.startswith("input="):
-        strings[i] = input_dataset
+        ti.arguments[i] = input_dataset
         break
 ophidia_task = OphidiaTask(experiment=exp)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
