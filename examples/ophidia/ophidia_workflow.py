@@ -79,6 +79,10 @@ server = str(sys.argv[1]) if len(sys.argv) > 1 else "127.0.0.1"
 
 # Input parameters
 nthreads = 16
+
+# Const
+ncores = "1"
+nfrag = "1"
 suffix = "rechunked_400chunks"
 input_variable="T_2M"
 input_concept_level="h"
@@ -89,126 +93,126 @@ temp_ref=25 # °C
 container="esiwace3"
 
 # Tropical Nights
-exp1 = Experiment(name="Esiwace3 Tropical Nights",
+exp1 = exp = Experiment(name="Esiwace3 Tropical Nights",
                 author="CMCC",
                 abstract="This workflow evaluate the number of tropical nights per year using PyOphidia",
                 exec_mode="sync",
                 on_exit=on_exit_action,
                 nthreads=str(nthreads),
-                ncores="1")
-tc = exp1.newTask(name="Create a work container",
+                ncores=ncores)
+tc = exp.newTask(name="Create a work container",
                 operator="oph_createcontainer",
                 on_error="skip",
                 arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
-ti1 = exp1.newTask(name="Import data",
+ti1 = exp.newTask(name="Import data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "container": container, "nfrag": "1", "description": "Raw data"},
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Raw data"},
                 dependencies={tc:''})
-te = exp1.newTask(name="Take the minumum value per day",
+te = exp.newTask(name="Take the minumum value per day",
                 operator="oph_reduce2",
                 arguments={"operation": "min", "concept_level": "d", "description": "Minimum daily value"},
-                dependencies={ti:'cube'})
-tn = exp1.newTask(name="Select the tropical nights",
+                dependencies={ti1:'cube'})
+tn = exp.newTask(name="Select the tropical nights",
                 operator="oph_apply",
                 arguments={"query": "oph_predicate(measure,'x-273.15-" + str(temp_ref) + "','>0','1','0')", "measure_type": "auto", "description": "Marked nights"},
                 dependencies={te:'cube'})
-to = exp1.newTask(name="Count the tropical nights per year",
+to = exp.newTask(name="Count the tropical nights per year",
                 operator="oph_reduce2",
                 arguments={"operation": "sum", "concept_level": "y", "description": "Number of tropical nights"},
                 dependencies={tn:'cube'})
-print("[*] Ophidia experiment validity: " + str(exp1.check(display=display)))
+print("[*] Ophidia experiment '" + exp.name + "' validity: " + str(exp.check(display=display)))
 
 # MinMax Scaler
-exp2 = Experiment(name="Esiwace3 scaler with local time averages",
+exp2 = exp = Experiment(name="Esiwace3 scaler with local time averages",
                 author="CMCC",
                 abstract="This workflow re-scales the output data x to (x-min)/(max-min) using PyOphidia",
                 exec_mode="sync",
                 on_exit=on_exit_action,
                 nthreads=nthreads,
                 ncores=ncores)
-tc = exp2.newTask(name="Create a work container",
+tc = exp.newTask(name="Create a work container",
                 operator="oph_createcontainer",
                 on_error="skip",
                 arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
-ti2 = exp2.newTask(name="Import data",
+ti2 = exp.newTask(name="Import data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "measure": input_variable, "container": container, "nfrag": "1", "description": "Raw data"},
+                arguments={"input": "none", "imp_dim": "time", "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Raw data"},
                 dependencies={tc:''})
-tmin = exp2.newTask(name="Evaluate the minimum values",
+tmin = exp.newTask(name="Evaluate the minimum values",
                 operator="oph_reduce",
                 arguments={"operation": "min", "description": "Minimum values"},
-                dependencies={ti:'cube'})
-tmax = exp2.newTask(name="Evaluate the maximum values",
+                dependencies={ti2:'cube'})
+tmax = exp.newTask(name="Evaluate the maximum values",
                 operator="oph_reduce",
                 arguments={"operation": "max", "description": "Maximum values"},
-                dependencies={ti:'cube'})
-tn = exp2.newTask(name="Evaluate the measure-min values",
+                dependencies={ti2:'cube'})
+tn = exp.newTask(name="Evaluate the measure-min values",
                 operator="oph_intercube",
                 arguments={"extension_type": "append", "description": "Measure values - minimum values"},
-                dependencies={ti:'cube', tmin:'cube2'})
-td = exp2.newTask(name="Evaluate the max-min values",
+                dependencies={ti2:'cube', tmin:'cube2'})
+td = exp.newTask(name="Evaluate the max-min values",
                 operator="oph_intercube",
                 arguments={"description": "Maximum values - minimum values"},
                 dependencies={tmax:'cube', tmin:'cube2'})
-to = exp2.newTask(name="Evaluate the ratio",
+to = exp.newTask(name="Evaluate the ratio",
                 operator="oph_intercube",
                 arguments={"operation": "div", "extension_type": "append", "description": "Re-scaled data"},
                 dependencies={tn:'cube', td:'cube2'})
-print("[*] Ophidia experiment validity: " + str(exp1.check(display=display)))
+print("[*] Ophidia experiment '" + exp.name + "' validity: " + str(exp.check(display=display)))
 
 # Anlomay evaluator
-exp3 = Experiment(name="Esiwace3 Anomalies",
+exp3 = exp = Experiment(name="Esiwace3 Anomalies",
                 author="CMCC",
                 abstract="This workflow evaluate the daily/monthly anomaly using PyOphidia",
                 exec_mode="sync",
                 on_exit=on_exit_action,
                 nthreads=nthreads,
                 ncores=ncores)
-tc = exp3.newTask(name="Create a work container",
+tc = exp.newTask(name="Create a work container",
                 operator="oph_createcontainer",
                 on_error="skip",
                 arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
-tp1 = exp3.newTask(name="Import past data",
+tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": input_variable, "container": container, "nfrag": "1", "description": "Past data"},
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Past data"},
                 dependencies={tc:''})
-tp2 = exp3.newTask(name="Reduce past data",
+tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
                 dependencies={tp1:'cube'})
-tfi = exp3.newTask(name="Iterate on the months",
+tfi = exp.newTask(name="Iterate on the months",
                 operator="oph_for",
                 arguments={"parallel": "yes", "key": "month", "counter": "1:12"},
                 dependencies={tp2:'cube'})
-tf1 = exp3.newTask(name="Take a month from past data",
+tf1 = exp.newTask(name="Take a month from past data",
                 operator="oph_subset",
                 arguments={"subset_dims": "time", "subset_filter": "&month:12:end", "subset_type": "index", "description": "&month-th month: all data"},
                 dependencies={tfi:'cube'})
-tf2 = exp3.newTask(name="Reduce past data related to a month",
+tf2 = exp.newTask(name="Reduce past data related to a month",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "clear": "yes", "description": "&month-th month: reduce data"},
                 dependencies={tf1:'cube'})
-tfe = exp3.newTask(name="End iteration",
+tfe = exp.newTask(name="End iteration",
                 operator="oph_endfor",
                 arguments={},
                 dependencies={tf2:'cube'})
-tca = exp3.newTask(name="Merge months",
+tca = exp.newTask(name="Merge months",
                 operator="oph_mergecubes2",
                 arguments={"dim": "time", "mode": "a", "order": "description", "description": "Merged months"},
                 dependencies={tfe:'cubes'})
-top1 = exp3.newTask(name="Import future data",
+top1 = exp.newTask(name="Import future data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": input_variable, "container": container, "nfrag": "1", "description": "Future data"},
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Future data"},
                 dependencies={tc:''})
-top2 = exp3.newTask(name="Reduce future data",
+top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
-to = exp3.newTask(name="Intercomparison",
+to = exp.newTask(name="Intercomparison",
                 operator="oph_intercube",
                 arguments={"extension_type": "append", "description": "Anomaly data"},
                 dependencies={top2:'cube', tca:'cube2'})
-print("[*] Ophidia experiment validity: " + str(exp1.check(display=display)))
+print("[*] Ophidia experiment '" + exp.name + "' validity: " + str(exp.check(display=display)))
 
 
 # IO4HPDA Tasks
@@ -239,14 +243,14 @@ ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, s
 task_list.append(ophidia_env)
 
 input_data_type = "NetCDF v4"
-input_dataset=["/path/to/datasets/era5_downscaled_" + suffix + ".nc" "/path/to/datasets/era5_downscaled_" + suffix + "_part2.nc"]
-ophidia_task = OphidiaTask(input_dataset, [tp1 top1], exp3)
+input_dataset=["/path/to/datasets/era5_downscaled_" + suffix + ".nc", "/path/to/datasets/era5_downscaled_" + suffix + "_part2.nc"]
+ophidia_task = OphidiaTask(input_dataset, [tp1, top1], exp3)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 task_list.append(ophidia_env)
 
 input_data_type = "Zarr v2"
-input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr" "file:///path/to/datasets/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
-ophidia_task = OphidiaTask(input_dataset, [tp1 top1], exp3)
+input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///path/to/datasets/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
+ophidia_task = OphidiaTask(input_dataset, [tp1, top1], exp3)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 task_list.append(ophidia_env)
 
