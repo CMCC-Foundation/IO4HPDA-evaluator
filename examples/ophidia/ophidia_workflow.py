@@ -256,8 +256,10 @@ def get_task_from_config(config, input_dataset, name: str = "Task", server: str 
         task = operation(input_dataset, **args)
         if config['library'] == "Ophidia":
             env = OphidiaEnv(task, name=name, server=server, **args)
+            print(f"[*] Add Ophidia task {name} for server {server}")
         if config['library'] == "Xarray":
             env = DaskEnv(task, name=name, **args)
+            print(f"[*] Add Dask task {name}")
     return env
 
 # Main
@@ -291,11 +293,15 @@ task_list = []
 name = "NetCDF v4"
 input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc", "/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.nc"]
 for config in configs:
-    task_list.append(get_task_from_config(config, name, server))
+    env = get_task_from_config(config, input_dataset, name, server)
+    if env:
+        task_list.append(env)
 name = "Zarr v2"
 input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
 for config in configs:
-    task_list.append(get_task_from_config(config, name, server))
+    env = get_task_from_config(config, input_dataset, name, server)
+    if env:
+        task_list.append(env)
 
 # IO4HPDA Framework
 framework = IO4HPDAFramework(task_list)
