@@ -2,6 +2,7 @@
 
 import time
 import sys
+from pathlib import Path
 
 from IO4HPDA import IO4HPDATask
 from IO4HPDA import IO4HPDAFramework
@@ -30,7 +31,7 @@ class OphidiaTask(IO4HPDATask):
         self.workflow.submit(exec_mode="sync")
 
 class OphidiaTropicalNights(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25):
+    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -79,7 +80,7 @@ class OphidiaTropicalNights(OphidiaTask):
         super().setup(client)
 
 class OphidiaMinMaxScaler(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None):
+    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -115,11 +116,11 @@ class OphidiaMinMaxScaler(OphidiaTask):
         tmax = exp.newTask(name="Evaluate the maximum values",
                 operator="oph_reduce",
                 arguments={"operation": "max", "description": "Maximum values"},
-                dependencies={ti2:'cube'})
+                dependencies={ti:'cube'})
         tn = exp.newTask(name="Evaluate the measure-min values",
                 operator="oph_intercube",
                 arguments={"extension_type": "append", "description": "Measure values - minimum values"},
-                dependencies={ti2:'cube', tmin:'cube2'})
+                dependencies={ti:'cube', tmin:'cube2'})
         td = exp.newTask(name="Evaluate the max-min values",
                 operator="oph_intercube",
                 arguments={"description": "Maximum values - minimum values"},
@@ -133,7 +134,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
         super().setup(client)
 
 class OphidiaAnomalies(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None):
+    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -198,11 +199,11 @@ class OphidiaAnomalies(OphidiaTask):
                 arguments={"extension_type": "append", "description": "Anomaly data"},
                 dependencies={top2:'cube', tca:'cube2'})
         self.experiment = exp
-        self.input_tasks = [tp1 top1]
+        self.input_tasks = [tp1, top1]
         super().setup(client)
 
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task: OphidiaTask, name: str = "Ophidia", threads: int = 1, server: str = "127.0.0.1", container: str = None):
+    def __init__(self, task: OphidiaTask, name: str = "Ophidia", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
         super().__init__(task)
         self.name = name
         self.threads = threads
@@ -247,10 +248,23 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
         print(f"[+] All the I/O servers are stopped")
 
+def get_task_from_config(config):
+    env = None
+    if config != {} and config['library']:
+        operation = eval(config['operation'])
+        args = dict(config)
+        task = operation(input_dataset, **args)
+        if config['library'] == "Ophidia":
+            env = OphidiaEnv(task, name=input_data_type, **args)
+        if config['library'] == "Xarray":
+            env = DaskEnv(task, name=input_data_type, **args)
+    return env
+
 # Main
 
 # Input arguments
 server = str(sys.argv[1]) if len(sys.argv) > 1 else "127.0.0.1"
+configs = str(sys.argv[2]) if len(sys.argv) > 2 else "configs.toml"
 
 # Input parameters
 nthreads = 16
@@ -261,44 +275,27 @@ measure = "T_2M"
 suffix = "rechunked_400chunks"
 display = False
 
+if isinstance(configs, str) or isinstance(configs, Path):
+    with open(configs, "rb") as f:
+        try:
+            import tomllib
+            data = tomllib.load(f)
+        except ImportError:
+            import tomli
+            data = tomli.load(f)
+    configs = data.get('configs', [])
+
 # IO4HPDA Tasks
 task_list = []
 
 input_data_type = "NetCDF v4"
-input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc"]
-ophidia_task = OphidiaTropicalNights(input_dataset, threads=nthreads, container=container, measure=measure)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-task_list.append(ophidia_env)
-
-input_data_type = "Zarr v2"
-input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr"]
-ophidia_task = OphidiaTropicalNights(input_dataset, threads=nthreads, container=container, measure=measure)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-task_list.append(ophidia_env)
-
-input_data_type = "NetCDF v4"
-input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc"]
-ophidia_task = OphidiaMinMaxScaler(input_dataset, threads=nthreads, container=container, measure=measure)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-task_list.append(ophidia_env)
-
-input_data_type = "Zarr v2"
-input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr"]
-ophidia_task = OphidiaMinMaxScaler(input_dataset, threads=nthreads, container=container, measure=measure)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-task_list.append(ophidia_env)
-
-input_data_type = "NetCDF v4"
 input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc", "/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.nc"]
-ophidia_task = OphidiaAnomalies(input_dataset, threads=nthreads, container=container, measure=measure)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-task_list.append(ophidia_env)
-
+for config in configs:
+    task_list.append(get_task_from_config(config))
 input_data_type = "Zarr v2"
 input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
-ophidia_task = OphidiaAnomalies(input_dataset, threads=nthreads, container=container, measure=measure)
-ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
-task_list.append(ophidia_env)
+for config in configs:
+    task_list.append(get_task_from_config(config))
 
 # IO4HPDA Framework
 framework = IO4HPDAFramework(task_list)
