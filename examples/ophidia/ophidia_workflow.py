@@ -159,7 +159,7 @@ class OphidiaAnomalies(OphidiaTask):
                 exec_mode="sync",
                 on_exit="nop",
                 nthreads=str(self.threads),
-                ncores=str(self.ncores))
+                ncores=str(self.cores))
         tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.nfrag), "description": "Past data"})
