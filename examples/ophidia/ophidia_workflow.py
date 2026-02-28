@@ -1,22 +1,24 @@
 #!/usr/bin/env python
 
+import time
+import sys
+from typing import List
+
 from IO4HPDA import IO4HPDATask
 from IO4HPDA import IO4HPDAFramework
 from IO4HPDA import IO4HPDAEnvironment
 
-from pyophidia import Client, Experiment, Workflow
-import time
-import sys
+from pyophidia import Client, Task, Experiment, Workflow
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, input_data, input_tasks, experiment):
+    def __init__(self, input_data: List[str], input_tasks: List[Task], experiment: Experiment):
         super().__init__()
         self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
         self.workflow = None
 
-    def setup(self, client):
+    def setup(self, client, **config):
         for i, task in enumerate(self.input_tasks):
             for j, s in enumerate(task.arguments):
                 if s.startswith("input="):
@@ -28,8 +30,54 @@ class OphidiaTask(IO4HPDATask):
     def run(self):
         self.workflow.submit(exec_mode="sync")
 
+class OphidiaTropicalNights(OphidiaTask):
+    def __init__(self, input_data: List[str]):
+        self.threads = 1
+        self.frags = 1
+        self.container = None
+        self.measure = None
+        self.temp_ref = 25 # °C
+        super().__init__(input_data, None, None)
+
+    def setup(self, client, **config):
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['frags']:
+            self.frags = config['frags']
+        if config != {} and config['container']:
+            self.container = config['container']
+        if config != {} and config['measure']:
+            self.measure = config['measure']
+        if config != {} and config['temp_ref']:
+            self.temp_ref = config['temp_ref']
+        exp = Experiment(name="Esiwace3 Tropical Nights",
+                author="CMCC",
+                abstract="This workflow evaluate the number of tropical nights per year by using PyOphidia",
+                exec_mode="sync",
+                on_exit="nop",
+                nthreads=str(self.threads),
+                ncores=ncores)
+        ti = exp.newTask(name="Import data",
+                operator="oph_importnc2",
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"})
+        te = exp.newTask(name="Take the minumum value per day",
+                operator="oph_reduce2",
+                arguments={"operation": "min", "concept_level": "d", "description": "Minimum daily value"},
+                dependencies={ti:'cube'})
+        tn = exp.newTask(name="Select the tropical nights",
+                operator="oph_apply",
+                arguments={"query": "oph_predicate(measure,'x-273.15-" + str(self.temp_ref) + "','>0','1','0')", "measure_type": "auto", "description": "Marked nights"},
+                dependencies={te:'cube'})
+        to = exp.newTask(name="Count the tropical nights per year",
+                operator="oph_reduce2",
+                arguments={"operation": "sum", "concept_level": "y", "description": "Number of tropical nights"},
+                dependencies={tn:'cube'})
+        self.experiment = exp
+        self.input_tasks = [ti]
+        super().setup(client)
+
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task, name="Ophidia", threads=1, server="127.0.0.1", container=None):
+    def __init__(self, task: OphidiaTask, name: str = "Ophidia", threads: int = 1, server: str = "127.0.0.1", container: str = None):
         super().__init__(task)
         self.name = name
         self.threads = threads
@@ -52,7 +100,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
         if config != {} and config['container']:
             self.container = config['container']
         self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
-        self.task.setup(self.client)
+        self.task.setup(self.client, config)
         n1 = "s" if self.threads > 1 else ""
         print(f"[+] Starting {self.threads} I/O server{n1}")
         self.client.cluster(host_partition=self.partition, ndbms=self.threads)
@@ -65,6 +113,8 @@ class OphidiaEnv(IO4HPDAEnvironment):
             time.sleep(5)
             rthreads = self.client.get_cluster_size()
         print(f"[+] All the I/O servers are running")
+        if self.container:
+            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|rlat|rlon;hierarchy=oph_time|oph_base|oph_base;")
 
     def teardown(self):
         if self.container:
@@ -84,13 +134,13 @@ nthreads = 16
 ncores = "1"
 nfrag = "1"
 suffix = "rechunked_400chunks"
-input_variable="T_2M"
+measure="T_2M"
 input_concept_level="h"
 output_dataset="/work/cmcc/cp25219/data/esiwace3/tropical_night.nc"
 display=False
 on_exit_action="nop" # "oph_deletecontainer"
 temp_ref=25 # °C
-container="esiwace3"
+container="io4hpda"
 
 # Tropical Nights
 exp1 = exp = Experiment(name="Esiwace3 Tropical Nights",
@@ -100,14 +150,9 @@ exp1 = exp = Experiment(name="Esiwace3 Tropical Nights",
                 on_exit=on_exit_action,
                 nthreads=str(nthreads),
                 ncores=ncores)
-tc = exp.newTask(name="Create a work container",
-                operator="oph_createcontainer",
-                on_error="skip",
-                arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
 ti1 = exp.newTask(name="Import data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Raw data"},
-                dependencies={tc:''})
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": measure, "container": container, "nfrag": nfrag, "description": "Raw data"})
 te = exp.newTask(name="Take the minumum value per day",
                 operator="oph_reduce2",
                 arguments={"operation": "min", "concept_level": "d", "description": "Minimum daily value"},
@@ -130,14 +175,9 @@ exp2 = exp = Experiment(name="Esiwace3 scaler with local time averages",
                 on_exit=on_exit_action,
                 nthreads=str(nthreads),
                 ncores=ncores)
-tc = exp.newTask(name="Create a work container",
-                operator="oph_createcontainer",
-                on_error="skip",
-                arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
 ti2 = exp.newTask(name="Import data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Raw data"},
-                dependencies={tc:''})
+                arguments={"input": "none", "imp_dim": "time", "measure": measure, "container": container, "nfrag": nfrag, "description": "Raw data"})
 tmin = exp.newTask(name="Evaluate the minimum values",
                 operator="oph_reduce",
                 arguments={"operation": "min", "description": "Minimum values"},
@@ -168,14 +208,9 @@ exp3 = exp = Experiment(name="Esiwace3 Anomalies",
                 on_exit=on_exit_action,
                 nthreads=str(nthreads),
                 ncores=ncores)
-tc = exp.newTask(name="Create a work container",
-                operator="oph_createcontainer",
-                on_error="skip",
-                arguments={"container": container, "dim": "time|rlat|rlon", "hierarchy": "oph_time|oph_base|oph_base"})
 tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Past data"},
-                dependencies={tc:''})
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": measure, "container": container, "nfrag": nfrag, "description": "Past data"})
 tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
@@ -202,8 +237,7 @@ tca = exp.newTask(name="Merge months",
                 dependencies={tfe:'cubes'})
 top1 = exp.newTask(name="Import future data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": input_variable, "container": container, "nfrag": nfrag, "description": "Future data"},
-                dependencies={tc:''})
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": input_concept_level, "measure": measure, "container": container, "nfrag": nfrag, "description": "Future data"})
 top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
@@ -218,6 +252,7 @@ print("[*] Ophidia experiment '" + exp.name + "' validity: " + str(exp.check(dis
 # IO4HPDA Tasks
 task_list = []
 
+""" # Original implementation
 input_data_type = "NetCDF v4"
 input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc"]
 ophidia_task = OphidiaTask(input_dataset, [ti1], exp1)
@@ -251,6 +286,16 @@ task_list.append(ophidia_env)
 input_data_type = "Zarr v2"
 input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
 ophidia_task = OphidiaTask(input_dataset, [tp1, top1], exp3)
+ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
+task_list.append(ophidia_env)
+"""
+
+input_data_type = "Zarr v2"
+input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr"]
+ophidia_task = OphidiaTropicalNights(input_dataset)
+ophidia_task.threads = nthreads
+ophidia_task.container = container
+ophidia_task.measure = measure
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 task_list.append(ophidia_env)
 
