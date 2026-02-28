@@ -162,7 +162,7 @@ class OphidiaAnomalies(OphidiaTask):
                 ncores=str(self.cores))
         tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.nfrag), "description": "Past data"})
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Past data"})
         tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
@@ -189,7 +189,7 @@ class OphidiaAnomalies(OphidiaTask):
                 dependencies={tfe:'cubes'})
         top1 = exp.newTask(name="Import future data",
                 operator="oph_importnc2",
-                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.nfrag), "description": "Future data"})
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Future data"})
         top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
@@ -250,18 +250,17 @@ class OphidiaEnv(IO4HPDAEnvironment):
 
 def get_task_from_config(config, input_dataset, name: str = "Task", server: str = "127.0.0.1"):
     env = None
-    print(f"[*] Scanning configuration for tasks...")
     if config != {} and config['library']:
-        operation = eval(config['operation'])
+        library = config['library']
+        task_type = config['operation']
+        operation = eval(task_type)
         args = dict(config)
         task = operation(input_dataset, **args)
-        if config['library'] == "Ophidia":
+        if library == "Ophidia":
             env = OphidiaEnv(task, name=name, server=server, **args)
-            print(f"[+] Add Ophidia task {name}")
-        if config['library'] == "Xarray":
+        if library == "Xarray":
             env = DaskEnv(task, name=name, **args)
-            print(f"[+] Add Dask task {name}")
-    print(f"[*] Scanning completed")
+        print(f"[+] Add task '{name}' of type {task_type}, library {library}")
     return env
 
 # Main
@@ -294,16 +293,21 @@ task_list = []
 
 name = "NetCDF v4"
 input_dataset=["/path/to/datasets/era5_downscaled_" + suffix + ".nc", "/path/to/datasets/era5_downscaled_" + suffix + "_part2.nc"]
+print(f"[*] Scanning configuration for tasks...")
 for config in configs:
     env = get_task_from_config(config, input_dataset, name, server)
     if env:
         task_list.append(env)
+print(f"[*] Scanning completed")
+
 name = "Zarr v2"
 input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///path/to/datasets/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
+print(f"[*] Scanning configuration for tasks...")
 for config in configs:
     env = get_task_from_config(config, input_dataset, name, server)
     if env:
         task_list.append(env)
+print(f"[*] Scanning completed")
 
 # IO4HPDA Framework
 framework = IO4HPDAFramework(task_list)

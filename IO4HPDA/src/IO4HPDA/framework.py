@@ -45,7 +45,7 @@ class IO4HPDAFramework:
                 "results": task_metrics
             }
             self.results.append(final_res)
-        self._log_to_file()
+            self._log_to_file()
 
     def run_matrix_benchmark(self, iterations=1, configs=[]):
         
@@ -91,7 +91,7 @@ class IO4HPDAFramework:
                     "config": config
                 }
                 self.results.append(final_res)
-        self._log_to_file()
+                self._log_to_file()
 
     def _log_to_file(self):
         self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"
