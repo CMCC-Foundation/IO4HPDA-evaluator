@@ -2,7 +2,6 @@
 
 import time
 import sys
-from typing import List
 
 from IO4HPDA import IO4HPDATask
 from IO4HPDA import IO4HPDAFramework
@@ -11,14 +10,14 @@ from IO4HPDA import IO4HPDAEnvironment
 from pyophidia import Client, Task, Experiment, Workflow
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, input_data: List[str], input_tasks: List[Task], experiment: Experiment):
+    def __init__(self, input_data: list[str], input_tasks: list[Task], experiment: Experiment):
         super().__init__()
         self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
         self.workflow = None
 
-    def setup(self, client, **config):
+    def setup(self, client):
         for i, task in enumerate(self.input_tasks):
             for j, s in enumerate(task.arguments):
                 if s.startswith("input="):
@@ -31,12 +30,12 @@ class OphidiaTask(IO4HPDATask):
         self.workflow.submit(exec_mode="sync")
 
 class OphidiaTropicalNights(OphidiaTask):
-    def __init__(self, input_data: List[str]):
-        self.threads = 1
-        self.frags = 1
-        self.container = None
-        self.measure = None
-        self.temp_ref = 25 # °C
+    def __init__(self, input_data: list[str], nthreads: int = 1, nfrags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25):
+        self.threads = nthreads
+        self.frags = nfrags
+        self.container = container
+        self.measure = measure
+        self.temp_ref = temp_ref # 25 °C
         super().__init__(input_data, None, None)
 
     def setup(self, client, **config):
@@ -100,7 +99,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
         if config != {} and config['container']:
             self.container = config['container']
         self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
-        self.task.setup(self.client, config)
+        self.task.setup(self.client)
         n1 = "s" if self.threads > 1 else ""
         print(f"[+] Starting {self.threads} I/O server{n1}")
         self.client.cluster(host_partition=self.partition, ndbms=self.threads)
@@ -292,10 +291,7 @@ task_list.append(ophidia_env)
 
 input_data_type = "Zarr v2"
 input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr"]
-ophidia_task = OphidiaTropicalNights(input_dataset)
-ophidia_task.threads = nthreads
-ophidia_task.container = container
-ophidia_task.measure = measure
+ophidia_task = OphidiaTropicalNights(input_dataset, threads=nthreads, container=container, measure=measure)
 ophidia_env = OphidiaEnv(ophidia_task, name=input_data_type, threads=nthreads, server=server, container=container)
 task_list.append(ophidia_env)
 
