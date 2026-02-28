@@ -203,7 +203,7 @@ class OphidiaAnomalies(OphidiaTask):
         super().setup(client)
 
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task: OphidiaTask, name: str = "Ophidia", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
+    def __init__(self, task: OphidiaTask, name: str = "Task", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
         super().__init__(task)
         self.name = name
         self.threads = threads
@@ -248,16 +248,16 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
         print(f"[+] All the I/O servers are stopped")
 
-def get_task_from_config(config):
+def get_task_from_config(config, input_dataset, name: str = "Task", server: str = "127.0.0.1"):
     env = None
     if config != {} and config['library']:
         operation = eval(config['operation'])
         args = dict(config)
         task = operation(input_dataset, **args)
         if config['library'] == "Ophidia":
-            env = OphidiaEnv(task, name=input_data_type, **args)
+            env = OphidiaEnv(task, name=name, server=server, **args)
         if config['library'] == "Xarray":
-            env = DaskEnv(task, name=input_data_type, **args)
+            env = DaskEnv(task, name=name, **args)
     return env
 
 # Main
@@ -288,14 +288,14 @@ if isinstance(configs, str) or isinstance(configs, Path):
 # IO4HPDA Tasks
 task_list = []
 
-input_data_type = "NetCDF v4"
+name = "NetCDF v4"
 input_dataset=["/path/to/datasets/era5_downscaled_" + suffix + ".nc", "/path/to/datasets/era5_downscaled_" + suffix + "_part2.nc"]
 for config in configs:
-    task_list.append(get_task_from_config(config))
-input_data_type = "Zarr v2"
+    task_list.append(get_task_from_config(config, name, server))
+name = "Zarr v2"
 input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///path/to/datasets/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
 for config in configs:
-    task_list.append(get_task_from_config(config))
+    task_list.append(get_task_from_config(config, name, server))
 
 # IO4HPDA Framework
 framework = IO4HPDAFramework(task_list)
