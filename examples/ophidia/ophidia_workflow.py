@@ -250,16 +250,18 @@ class OphidiaEnv(IO4HPDAEnvironment):
 
 def get_task_from_config(config, input_dataset, name: str = "Task", server: str = "127.0.0.1"):
     env = None
+    print(f"[*] Scanning configuration for tasks...")
     if config != {} and config['library']:
         operation = eval(config['operation'])
         args = dict(config)
         task = operation(input_dataset, **args)
         if config['library'] == "Ophidia":
             env = OphidiaEnv(task, name=name, server=server, **args)
-            print(f"[*] Add Ophidia task {name} for server {server}")
+            print(f"[+] Add Ophidia task {name}")
         if config['library'] == "Xarray":
             env = DaskEnv(task, name=name, **args)
-            print(f"[*] Add Dask task {name}")
+            print(f"[+] Add Dask task {name}")
+    print(f"[*] Scanning completed")
     return env
 
 # Main
