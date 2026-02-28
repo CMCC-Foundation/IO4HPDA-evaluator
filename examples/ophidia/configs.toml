@@ -9,11 +9,21 @@ container = "io4hpda"
 measure = "T_2M"
 
 [[configs]]
-threads = 32
+threads = 16
 chunk_layout = "5478, 136, 107"
 chunk_size = "304MB"
 chunk_number = "400"
-operation = "OphidiaTropicalNights"
+operation = "OphidiaMinMaxScaler"
+library = "Ophidia"
+container = "io4hpda"
+measure = "T_2M"
+
+[[configs]]
+threads = 16
+chunk_layout = "5478, 136, 107"
+chunk_size = "304MB"
+chunk_number = "400"
+operation = "OphidiaAnomalies"
 library = "Ophidia"
 container = "io4hpda"
 measure = "T_2M"

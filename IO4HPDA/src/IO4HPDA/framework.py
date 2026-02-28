@@ -49,7 +49,7 @@ class IO4HPDAFramework:
 
     def run_matrix_benchmark(self, iterations=1, configs=[]):
         
-        if isinstance(configs, str|Path):
+        if isinstance(configs, str) or isinstance(configs, Path):
             with open(configs, "rb") as f:
                 try:
                     import tomllib
@@ -59,18 +59,18 @@ class IO4HPDAFramework:
                     data = tomli.load(f)
             configs = data.get('configs', [])
 
-        for t in self.tasks:
-            for c in configs:
+        for task in self.tasks:
+            for config in configs:
                 nn = "s" if iterations > 1 else ""
-                print(f"[*] Starting Benchmark: {t.name} ({iterations} iteration{nn}) with config {c}")
-                t.setup(**c)
+                print(f"[*] Starting Benchmark: {task.name} ({iterations} iteration{nn}) with config {config}")
+                task.setup(**config)
                 task_metrics = []
             
                 for i in range(iterations):
 
                     running_time = -time.perf_counter_ns()
                     
-                    t.run()
+                    task.run()
 
                     running_time  += time.perf_counter_ns()
                     task_metrics.append({
@@ -78,21 +78,20 @@ class IO4HPDAFramework:
                         "running_time_sec": running_time / 10**9,
                     })
 
-                print(f"[+] Benchmark {t.name} completed")
+                print(f"[+] Benchmark {task.name} completed")
                 print(f"[*] Cleaning up")
-                t.teardown()
+                task.teardown()
                 print(f"[+] Clean-up completed")
 
                 final_res = {
                     "benchmark_name": self.name,
-                    "task_name": t.name,
+                    "task_name": task.name,
                     "timestamp": datetime.now().isoformat(),
                     "results": task_metrics,
-                    "config": c
+                    "config": config
                 }
                 self.results.append(final_res)
         self._log_to_file()
-
 
     def _log_to_file(self):
         self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"
