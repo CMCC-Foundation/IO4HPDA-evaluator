@@ -56,7 +56,7 @@ class IO4HPDAFramework:
             env = self._get_task_from_config(config, input_dataset, self.name, **kwargs)
             if env:
                 self.tasks.append(env)
-		print(f"[*] Scanning completed")
+        print(f"[*] Scanning completed")
 
     def run_task(self, iterations: int = 1):
         for t in self.tasks:
