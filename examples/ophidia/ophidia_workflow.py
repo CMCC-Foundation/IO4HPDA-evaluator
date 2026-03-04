@@ -2,7 +2,13 @@
 
 import sys
 
-from ophidia import *
+# Injection of Ophidia classes to IO4HPDA
+import ophidia
+import IO4HPDA
+import inspect
+for name, obj in inspect.getmembers(ophidia, inspect.isclass):
+    setattr(IO4HPDA, name, obj)
+
 from IO4HPDA import IO4HPDAFramework
 
 # Input arguments
