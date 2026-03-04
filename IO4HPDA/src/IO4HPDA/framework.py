@@ -1,9 +1,9 @@
-
 import time
 from datetime import datetime
 import json
 from pathlib import Path
 from .environment import IO4HPDAEnvironment
+
 class IO4HPDAFramework:
     
     def __init__(self, tasks: list[IO4HPDAEnvironment] = [], name: str = 'Benchmark'):
@@ -14,6 +14,7 @@ class IO4HPDAFramework:
 
     @staticmethod
     def _get_task_from_config(config, input_dataset: str = None, name: str = 'Benchmark', **kwargs):
+        import IO4HPDA
         args = {}
         task = None
         env = None
@@ -25,13 +26,13 @@ class IO4HPDAFramework:
             input_dataset = config['input_dataset']
         if config != {} and config['operation']:
             task_type = config['operation']
-            operation = eval(task_type)
+            operation = eval(task_type, vars(IO4HPDA))
             task = operation(input_dataset, **args)
         else:
             raise ValueError("No operation set")
         if config != {} and config['library']:
             library_type = config['library']
-            library = eval(library_type)
+            library = eval(library_type, vars(IO4HPDA))
             env = library(task, name=name, **args)
         else:
             raise ValueError("No library set")
