@@ -202,6 +202,84 @@ class OphidiaAnomalies(OphidiaTask):
         self.input_tasks = [tp1, top1]
         super().setup(client)
 
+class OphidiaImport(OphidiaTask):
+    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
+        self.cores = cores
+        self.threads = threads
+        self.frags = frags
+        self.container = container
+        self.measure = measure
+        super().__init__(input_data, None, None)
+
+    def setup(self, client: Client, **config):
+        if config != {} and config['cores']:
+            self.cores = config['cores']
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['frags']:
+            self.frags = config['frags']
+        if config != {} and config['container']:
+            self.container = config['container']
+        if config != {} and config['measure']:
+            self.measure = config['measure']
+        exp = Experiment(name="Import",
+                author="CMCC",
+                abstract="This workflow import a file by using PyOphidia",
+                exec_mode="sync",
+                on_exit="nop",
+                nthreads=str(self.threads),
+                ncores=str(self.cores))
+        ti = exp.newTask(name="Import data",
+                operator="oph_importnc2",
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"})
+        self.experiment = exp
+        self.input_tasks = [ti]
+        super().setup(client)
+
+class OphidiaImportAndReduce(OphidiaTask):
+    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, operator: str = "avg", concept_level: str = "A", **kwargs):
+        self.cores = cores
+        self.threads = threads
+        self.frags = frags
+        self.container = container
+        self.measure = measure
+        self.operator = operator
+        self.concept_level = concept_level
+        super().__init__(input_data, None, None)
+
+    def setup(self, client: Client, **config):
+        if config != {} and config['cores']:
+            self.cores = config['cores']
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['frags']:
+            self.frags = config['frags']
+        if config != {} and config['container']:
+            self.container = config['container']
+        if config != {} and config['measure']:
+            self.measure = config['measure']
+        if config != {} and config['operator']:
+            self.operator = config['operator']
+        if config != {} and config['concept_level']:
+            self.concept_level = config['concept_level']
+        exp = Experiment(name="Import and reduce",
+                author="CMCC",
+                abstract="This workflow import a file and apply a reduction by using PyOphidia",
+                exec_mode="sync",
+                on_exit="nop",
+                nthreads=str(self.threads),
+                ncores=str(self.cores))
+        ti = exp.newTask(name="Import data",
+                operator="oph_importnc2",
+                arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"})
+        te = exp.newTask(name="Reduce data",
+                operator="oph_reduce2",
+                arguments={"operation": self.operator, "concept_level": self.concept_level, "description": "Reduced data"},
+                dependencies={ti:'cube'})
+        self.experiment = exp
+        self.input_tasks = [ti]
+        super().setup(client)
+
 class OphidiaEnv(IO4HPDAEnvironment):
     def __init__(self, task: OphidiaTask, name: str = "Task", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
         super().__init__(task)
@@ -248,68 +326,28 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
         print(f"[+] All the I/O servers are stopped")
 
-def get_task_from_config(config, input_dataset, name: str = "Task", server: str = "127.0.0.1"):
-    env = None
-    if config != {} and config['library']:
-        library = config['library']
-        task_type = config['operation']
-        operation = eval(task_type)
-        args = dict(config)
-        task = operation(input_dataset, **args)
-        if library == "Ophidia":
-            env = OphidiaEnv(task, name=name, server=server, **args)
-        if library == "Xarray":
-            env = DaskEnv(task, name=name, **args)
-        print(f"[+] Add task '{name}' of type {task_type}, library {library}")
-    return env
-
 # Main
 
 # Input arguments
 server = str(sys.argv[1]) if len(sys.argv) > 1 else "127.0.0.1"
 configs = str(sys.argv[2]) if len(sys.argv) > 2 else "configs.toml"
 
-# Input parameters
-nthreads = 16
-container = "io4hpda"
-measure = "T_2M"
-
 # Const
 suffix = "rechunked_400chunks"
-display = False
 
-if isinstance(configs, str) or isinstance(configs, Path):
-    with open(configs, "rb") as f:
-        try:
-            import tomllib
-            data = tomllib.load(f)
-        except ImportError:
-            import tomli
-            data = tomli.load(f)
-    configs = data.get('configs', [])
+# Create IO4HPDA Framework
+framework = IO4HPDAFramework()
 
-# IO4HPDA Tasks
-task_list = []
-
+# Append IO4HPDA Tasks with NetCDF v4
 name = "NetCDF v4"
 input_dataset=["/path/to/datasets/era5_downscaled_" + suffix + ".nc", "/path/to/datasets/era5_downscaled_" + suffix + "_part2.nc"]
-print(f"[*] Scanning configuration for tasks...")
-for config in configs:
-    env = get_task_from_config(config, input_dataset, name, server)
-    if env:
-        task_list.append(env)
-print(f"[*] Scanning completed")
+framework.setup_from_configuration(input_dataset, configs, server=server)
 
+# Append IO4HPDA Tasks with Zarr v2
 name = "Zarr v2"
 input_dataset=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///path/to/datasets/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
-print(f"[*] Scanning configuration for tasks...")
-for config in configs:
-    env = get_task_from_config(config, input_dataset, name, server)
-    if env:
-        task_list.append(env)
-print(f"[*] Scanning completed")
+framework.setup_from_configuration(input_dataset, configs, server=server)
 
-# IO4HPDA Framework
-framework = IO4HPDAFramework(task_list)
-framework.run_task(iterations=1)
+# Run all tasks
+framework.run_task(iterations = 1)
 

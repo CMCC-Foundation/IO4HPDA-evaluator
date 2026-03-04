@@ -6,13 +6,59 @@ from pathlib import Path
 from .environment import IO4HPDAEnvironment
 class IO4HPDAFramework:
     
-    def __init__(self, tasks: list[IO4HPDAEnvironment], name='Benchmark'):
+    def __init__(self, tasks: list[IO4HPDAEnvironment] = [], name: str = 'Benchmark'):
         self.name = name
         self.results = []
         self.tasks = tasks
         self.log_filename = ''
-    
-    def run_task(self, iterations=1):
+
+    @staticmethod
+    def _get_task_from_config(config, input_dataset: str = None, name: str = 'Benchmark', **kwargs):
+        args = {}
+        task = None
+        env = None
+        if config != {}:
+            args = dict(config)
+        if kwargs != {}:
+            args.update(kwargs)
+        if input_dataset is None:
+            input_dataset = config['input_dataset']
+        if config != {} and config['operation']:
+            task_type = config['operation']
+            operation = eval(task_type)
+            task = operation(input_dataset, **args)
+        else:
+            raise ValueError("No operation set")
+        if config != {} and config['library']:
+            library_type = config['library']
+            library = eval(library_type)
+            env = library(task, name=name, **args)
+        else:
+            raise ValueError("No library set")
+        print(f"[+] Add task '{name}' of type {task_type}, library {library_type}")
+        return env
+
+    def setup_from_configuration(self, input_dataset: str = None, configs = [], **kwargs):
+        print(f"[*] Load configuration...")
+        if isinstance(configs, str) or isinstance(configs, Path):
+            with open(configs, "rb") as f:
+                try:
+                    import tomllib
+                    data = tomllib.load(f)
+                except ImportError:
+                    import tomli
+                    data = tomli.load(f)
+            configs = data.get('configs', [])
+        print(f"[*] Configuration loaded")
+
+        print(f"[*] Scanning for tasks...")
+        for config in configs:
+            env = self._get_task_from_config(config, input_dataset, self.name, **kwargs)
+            if env:
+                self.tasks.append(env)
+		print(f"[*] Scanning completed")
+
+    def run_task(self, iterations: int = 1):
         for t in self.tasks:
             nn = "s" if iterations > 1 else ""
             print(f"[*] Start Benchmark: {t.name} ({iterations} iteration{nn})")
@@ -47,51 +93,9 @@ class IO4HPDAFramework:
             self.results.append(final_res)
             self._log_to_file()
 
-    def run_matrix_benchmark(self, iterations=1, configs=[]):
-        
-        if isinstance(configs, str) or isinstance(configs, Path):
-            with open(configs, "rb") as f:
-                try:
-                    import tomllib
-                    data = tomllib.load(f)
-                except ImportError:
-                    import tomli
-                    data = tomli.load(f)
-            configs = data.get('configs', [])
-
-        for task in self.tasks:
-            for config in configs:
-                nn = "s" if iterations > 1 else ""
-                print(f"[*] Starting Benchmark: {task.name} ({iterations} iteration{nn}) with config {config}")
-                task.setup(**config)
-                task_metrics = []
-            
-                for i in range(iterations):
-
-                    running_time = -time.perf_counter_ns()
-                    
-                    task.run()
-
-                    running_time  += time.perf_counter_ns()
-                    task_metrics.append({
-                        "iteration": i + 1,
-                        "running_time_sec": running_time / 10**9,
-                    })
-
-                print(f"[+] Benchmark {task.name} completed")
-                print(f"[*] Cleaning up")
-                task.teardown()
-                print(f"[+] Clean-up completed")
-
-                final_res = {
-                    "benchmark_name": self.name,
-                    "task_name": task.name,
-                    "timestamp": datetime.now().isoformat(),
-                    "results": task_metrics,
-                    "config": config
-                }
-                self.results.append(final_res)
-                self._log_to_file()
+    def run_matrix_benchmark(self, iterations: int = 1, configs = []):
+        self.setup_from_configuration(self, None, configs)
+        self.run_task(iterations)
 
     def _log_to_file(self):
         self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"

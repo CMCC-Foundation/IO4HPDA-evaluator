@@ -4,7 +4,7 @@ chunk_layout = "5478, 136, 107"
 chunk_size = "304MB"
 chunk_number = "400"
 operation = "OphidiaTropicalNights"
-library = "Ophidia"
+library = "OphidiaEnv"
 container = "io4hpda"
 measure = "T_2M"
 
@@ -14,7 +14,7 @@ chunk_layout = "5478, 136, 107"
 chunk_size = "304MB"
 chunk_number = "400"
 operation = "OphidiaMinMaxScaler"
-library = "Ophidia"
+library = "OphidiaEnv"
 container = "io4hpda"
 measure = "T_2M"
 
@@ -24,7 +24,28 @@ chunk_layout = "5478, 136, 107"
 chunk_size = "304MB"
 chunk_number = "400"
 operation = "OphidiaAnomalies"
-library = "Ophidia"
+library = "OphidiaEnv"
 container = "io4hpda"
 measure = "T_2M"
+
+[[configs]]
+threads = 16
+chunk_layout = "5478, 136, 107"
+chunk_size = "304MB"
+chunk_number = "400"
+operation = "OphidiaImport"
+library = "OphidiaEnv"
+container = "io4hpda"
+measure = "T_2M"
+
+[[configs]]
+threads = 16
+chunk_layout = "5478, 136, 107"
+chunk_size = "304MB"
+chunk_number = "400"
+operation = "OphidiaImportAndReduce"
+library = "OphidiaEnv"
+container = "io4hpda"
+measure = "T_2M"
+concept_level = "M"
 
