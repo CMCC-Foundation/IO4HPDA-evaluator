@@ -13,7 +13,6 @@ class OphidiaTask(IO4HPDATask):
         self.input_tasks = input_tasks
         self.experiment = experiment
         self.workflow = None
-        self.extra
 
     def setup(self, client: Client):
         for i, task in enumerate(self.input_tasks):
@@ -325,8 +324,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
     def get_info(self):
         try:
             result = []
-            last_response = self.client.deserialize_response()
-            data = self.deserialize_response()["response"][0]["objcontent"][0]["rowvalues"]
+            data = self.client.deserialize_response()["response"][0]["objcontent"][0]["rowvalues"]
             for task in data:
                 item = { "task": task[1], "value": float(task[8]) }
                 result.append(item)
