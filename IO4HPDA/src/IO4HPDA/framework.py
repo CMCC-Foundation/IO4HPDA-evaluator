@@ -79,7 +79,7 @@ class IO4HPDAFramework:
 
                 running_time  += time.perf_counter_ns()
 
-                task_info = get_info()
+                task_info = task.get_info()
                 task_metrics.append({
                     "iteration": i + 1,
                     "running_time_sec": running_time / 10**9,
