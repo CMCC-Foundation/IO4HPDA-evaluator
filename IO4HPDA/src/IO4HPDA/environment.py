@@ -4,8 +4,10 @@ from .task import IO4HPDATask
 
 class IO4HPDAEnvironment(ABC):
 
-    def __init__(self, task: IO4HPDATask):
+    def __init__(self, task: IO4HPDATask, name: str = 'Task'):
         self.task = task
+        self.name = name
+        self.config = None
 
     def setup(self):
         """Optional: This method will be called before the run to setup the environment"""
@@ -17,3 +19,7 @@ class IO4HPDAEnvironment(ABC):
 
     def run(self):
         self.task.run()
+
+    def get_info(self):
+        return None
+

@@ -18,19 +18,15 @@ configs = str(sys.argv[2]) if len(sys.argv) > 2 else "configs.toml"
 # Const
 suffix = "rechunked_400chunks"
 
-# Create IO4HPDA Framework
-framework = IO4HPDAFramework()
-
-# Append IO4HPDA Tasks with NetCDF v4
-name = "NetCDF v4"
+# Benchmark related to NetCDF v4
+framework = IO4HPDAFramework(name = "NetCDF v4")
 input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc", "/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.nc"]
 framework.setup_from_configuration(input_dataset, configs, server=server)
+framework.run_task(iterations = 1)
 
-# Append IO4HPDA Tasks with Zarr v2
-name = "Zarr v2"
+# Benchmark related to Zarr v2
+framework = IO4HPDAFramework(name = "Zarr v2")
 input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
 framework.setup_from_configuration(input_dataset, configs, server=server)
-
-# Run all tasks
 framework.run_task(iterations = 1)
 

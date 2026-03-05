@@ -13,6 +13,7 @@ class OphidiaTask(IO4HPDATask):
         self.input_tasks = input_tasks
         self.experiment = experiment
         self.workflow = None
+        self.extra
 
     def setup(self, client: Client):
         for i, task in enumerate(self.input_tasks):
@@ -278,8 +279,7 @@ class OphidiaImportAndReduce(OphidiaTask):
 
 class OphidiaEnv(IO4HPDAEnvironment):
     def __init__(self, task: OphidiaTask, name: str = "Task", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
-        super().__init__(task)
-        self.name = name
+        super().__init__(task, name)
         self.threads = threads
         self.server = server
         self.container = container
@@ -321,3 +321,15 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
         self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
         print(f"[+] All the I/O servers are stopped")
+
+    def get_info(self):
+        try:
+            result = []
+            last_response = self.client.deserialize_response()
+            data = self.deserialize_response()["response"][0]["objcontent"][0]["rowvalues"]
+            for task in data:
+                item = { "task": task[1], "value": float(task[8]) }
+                result.append(item)
+            return { "process_times": result }
+        except Exception:
+            return None
