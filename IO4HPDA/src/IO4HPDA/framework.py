@@ -13,7 +13,7 @@ class IO4HPDAFramework:
         self.log_filename = ''
 
     @staticmethod
-    def _get_task_from_config(config, input_dataset: str = None, name: str = 'Benchmark', **kwargs):
+    def _get_task_from_config(config, input_dataset: str = None, name: str = None, **kwargs):
         import IO4HPDA
         args = {}
         task = None
@@ -33,10 +33,13 @@ class IO4HPDAFramework:
         if config != {} and config['library']:
             library_type = config['library']
             library = eval(library_type, vars(IO4HPDA))
+            if not name:
+                name = task_type
             env = library(task, name=name, **args)
         else:
             raise ValueError("No library set")
-        print(f"[+] Add task '{name}' of type {task_type}, library {library_type}")
+        env.config = config
+        print(f"[+] Add task '{name}' (type {task_type}, library {library_type})")
         return env
 
     def setup_from_configuration(self, input_dataset: str = None, configs = [], **kwargs):
@@ -54,17 +57,17 @@ class IO4HPDAFramework:
 
         print(f"[*] Scanning for tasks...")
         for config in configs:
-            env = self._get_task_from_config(config, input_dataset, self.name, **kwargs)
+            env = self._get_task_from_config(config, input_dataset, **kwargs)
             if env:
                 self.tasks.append(env)
         print(f"[*] Scanning completed")
 
     def run_task(self, iterations: int = 1):
-        for t in self.tasks:
+        for task in self.tasks:
             nn = "s" if iterations > 1 else ""
-            print(f"[*] Start Benchmark: {t.name} ({iterations} iteration{nn})")
+            print(f"[*] Start task {task.name} ({iterations} iteration{nn})")
             
-            t.setup()
+            task.setup()
             
             task_metrics = []
             
@@ -72,34 +75,38 @@ class IO4HPDAFramework:
 
                 running_time = -time.perf_counter_ns()
                 
-                t.run()
+                task.run()
 
                 running_time  += time.perf_counter_ns()
+
+                task_info = get_info()
                 task_metrics.append({
                     "iteration": i + 1,
                     "running_time_sec": running_time / 10**9,
+                    "info": task_info if task_info else {}
                 })
 
-            print(f"[+] Benchmark {t.name} completed")
+            print(f"[+] Task {task.name} completed")
             print(f"[*] Cleaning up")
-            t.teardown()
+            task.teardown()
             print(f"[+] Clean-up completed")
 
             final_res = {
                 "benchmark_name": self.name,
-                "task_name": t.name,
+                "task_name": task.name,
                 "timestamp": datetime.now().isoformat(),
-                "results": task_metrics
+                "results": task_metrics,
+                "config": task.config if task.config else {}
             }
             self.results.append(final_res)
             self._log_to_file()
 
-    def run_matrix_benchmark(self, iterations: int = 1, configs = []):
-        self.setup_from_configuration(self, None, configs)
+    def run_matrix_benchmark(self, iterations: int = 1, configs = [], **kwargs):
+        self.setup_from_configuration(self, configs=configs, **kwargs)
         self.run_task(iterations)
 
     def _log_to_file(self):
         self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"
         with open(self.log_filename, 'w') as f:
             json.dump(self.results, f, indent=4)
-        print(f"[+] Results stored at: {self.log_filename}")
+        print(f"[+] Results stored in {self.log_filename}")
