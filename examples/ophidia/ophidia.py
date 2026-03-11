@@ -9,7 +9,7 @@ from pyophidia import Client, Task, Experiment, Workflow
 
 class OphidiaDataLoader(IO4HPDADataLoader):
     def __init__(self, name : str = 'DataLoader', **kwargs):
-        super().__init__(name=name)
+        super().__init__(name)
         self.path = kwargs.get("path")
 
     def load(self):
@@ -46,7 +46,7 @@ class OphidiaTropicalNights(OphidiaTask):
         self.container = container
         self.measure = measure
         self.temp_ref = temp_ref # 25 °C
-        super().__init__(input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -94,7 +94,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
-        super().__init__(input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -148,7 +148,7 @@ class OphidiaAnomalies(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
-        super().__init__(input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -217,7 +217,7 @@ class OphidiaImport(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
-        super().__init__(input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -253,7 +253,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         self.measure = measure
         self.operator = operator
         self.concept_level = concept_level
-        super().__init__(input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:

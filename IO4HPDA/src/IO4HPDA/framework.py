@@ -8,13 +8,11 @@ import copy
 
 def deep_update(base, override):
     merged = copy.deepcopy(base)
-
     for key, value in override.items():
         if isinstance(value, dict) and key in merged and isinstance(merged[key], dict):
             merged[key] = deep_update(merged[key], value)
         else:
             merged[key] = copy.deepcopy(value)
-
     return merged
 
 class IO4HPDAFramework:
@@ -35,7 +33,7 @@ class IO4HPDAFramework:
             args = dict(config)
         if kwargs != {}:
             args.update(kwargs)
-        if config != {} and config['dataset'] and config['dataset']['loader']:
+        if config != {} and config['dataset'] and ('loader' in config['dataset']):
             dataloader_type = config['dataset']['loader']['class']
             dataloader_kwargs = config['dataset']
             dataloader_kwargs.update(config['dataset']['loader'])

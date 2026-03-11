@@ -1,13 +1,13 @@
 [global_config]
 [global_config.task]
-    [global_configs.task.kwargs]
+    [global_config.task.kwargs]
         measure = "T_2M"
         threads = 16
         container = "io4hpda"
-[global_configs.environment]
+[global_config.environment]
     class = "OphidiaEnv"
     name = "Ophidia Environment"
-    [global_configs.environment.kwargs]
+    [global_config.environment.kwargs]
         threads = 16
         container = "io4hpda"
 [global_config.dataset]
@@ -42,6 +42,6 @@
 [configs.task]
     class = "OphidiaImportAndReduce"
     name = "Ophidia Import and Reduce"
-    [global_configs.task.kwargs]
+    [configs.task.kwargs]
         concept_level = "M"
 
