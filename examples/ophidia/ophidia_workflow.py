@@ -20,13 +20,13 @@ suffix = "rechunked_400chunks"
 
 # Benchmark related to NetCDF v4
 framework = IO4HPDAFramework(name = "NetCDF v4")
-input_dataset=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc", "/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.nc"]
-framework.setup_from_configuration(input_dataset, configs, server=server)
+input_data=["/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".nc", "/work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.nc"]
+framework.setup_from_configuration(configs, input_data=input_data, server=server)
 framework.run_task(iterations = 1)
 
 # Benchmark related to Zarr v2
 framework = IO4HPDAFramework(name = "Zarr v2")
-input_dataset=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
-framework.setup_from_configuration(input_dataset, configs, server=server)
+input_data=["file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///work/cmcc/gt31923/datasets/benchmark/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
+framework.setup_from_configuration(configs, input_data=input_data, server=server)
 framework.run_task(iterations = 1)
 

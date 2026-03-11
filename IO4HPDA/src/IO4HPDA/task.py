@@ -3,7 +3,7 @@ from .dataloader import IO4HPDADataLoader
 
 class IO4HPDATask(ABC):
 
-    def __init__(self, name='Task', dataloader: IO4HPDADataLoader = None):
+    def __init__(self, name: str = 'Task', dataloader: IO4HPDADataLoader = None):
         self.name = name
         self.dataloader = dataloader
 

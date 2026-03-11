@@ -28,39 +28,41 @@ class IO4HPDAFramework:
     def _get_task_from_config(config, **kwargs):
         import IO4HPDA
         args = {}
+        dataloader = None
         task = None
         env = None
         if config != {}:
             args = dict(config)
         if kwargs != {}:
             args.update(kwargs)
-        if config != {} and config['task']:
-            task_type = config['task']['class']
-            operation = eval(task_type, vars(IO4HPDA))
-            if 'kwargs' in config['task']:
-                task_kwargs = config['task']['kwargs']
-            else :
-                task_kwargs = {}
-            print(config)
+        if config != {} and config['dataset'] and config['dataset']['loader']:
             dataloader_type = config['dataset']['loader']['class']
             dataloader_kwargs = config['dataset']
             dataloader_kwargs.update(config['dataset']['loader'])
             dataloader_kwargs.pop('loader', None)
             dataloader = eval(dataloader_type, vars(IO4HPDA))(**dataloader_kwargs)
-            task = operation(name=config['task']['name'], dataloader=dataloader, **task_kwargs)
+        if config != {} and config['task']:
+            task_type = config['task']['class']
+            operation = eval(task_type, vars(IO4HPDA))
+            task_name = config['task']['name']
+            task_kwargs = kwargs
+            if 'kwargs' in config['task']:
+                task_kwargs.update(config['task']['kwargs'])
+            task = operation(name=task_name, dataloader=dataloader, **task_kwargs)
         else:
             raise ValueError("No operation set")
         if config != {} and config['environment']:
             library_type = config['environment']['class']
             library = eval(library_type, vars(IO4HPDA))
-            name = config['environment']['name']
-            kwargs = config['environment']['kwargs']
-            env = library(task, name=name, **kwargs)
+            env_name = config['environment']['name']
+            env_kwargs = kwargs
+            if 'kwargs' in config['environment']:
+                env_kwargs.update(config['environment']['kwargs'])
+            env = library(task, name=env_name, **env_kwargs)
         else:
             raise ValueError("No library set")
-
         env.config = config
-        print(f"[+] Add task '{config['task']['name']}' (task type {task_type}, environment type {library_type})")
+        print(f"[+] Add task '{task_name}' (task type {task_type}, environment type {library_type})")
         return env
 
     def setup_from_configuration(self, configs = [], **kwargs):
