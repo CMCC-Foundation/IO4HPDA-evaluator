@@ -21,11 +21,10 @@
         memory_limit = "32G"
         nodes = 1
         local_directory = './dask_temp'
-[configs.dataset] # override of dataset global config for specific task
-    [configs.dataset.loader]
-        class = "DaskDataGenerator"
-        name = "DataGenerator"
-        engine = 'zarr'
+[configs.dataset.loader]
+    class = "DaskDataGenerator"
+    name = "DataGenerator"
+    engine = 'zarr'
 
 [[configs]]
 [configs.task]
@@ -40,11 +39,10 @@
         memory_limit = "32G"
         nodes = 1
         local_directory = './dask_temp'
-[configs.dataset]
-    [configs.dataset.loader]
-        class = "DaskDataLoader"
-        name = "DataLoader"
-        engine = 'zarr'
+[configs.dataset.loader]
+    class = "DaskDataLoader"
+    name = "DataLoader"
+    engine = 'zarr'
 
 [[configs]]
 [configs.task]
