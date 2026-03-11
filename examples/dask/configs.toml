@@ -1,21 +1,89 @@
-[[configs]]
-cores = 64
-local = false
-memory_limit = "480G"
-nodes = 1
-chunk_layout = "5478, 136, 107"
-chunk_size = "304MB"
-chunk_number = "400"
-operation = "Anomaly"
-library = "Xarray"
+[global_config]
+[global_config.dataset]
+    path = 'test_data_generate.zarr'
+    shape = [2400, 680, 535]
+    chunk_layout = "547, 136, 107"
+    chunk_size = "304MB"
+    chunk_number = "400"
+    format = "Zarr v2"
+    dtype = "np.float32"
 
 [[configs]]
-cores = 32
-local = false
-memory_limit = "480G"
-nodes = 1
-chunk_layout = "5478, 136, 107"
-chunk_size = "304MB"
-chunk_number = "400"
-operation = "Anomaly"
-library = "Xarray"
+[configs.task]
+    class = "TropicalTask"
+    name = "TropicalNight"
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 4
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset] # override of dataset global config for specific task
+    [configs.dataset.loader]
+        class = "DaskDataGenerator"
+        name = "DataGenerator"
+        engine = 'zarr'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTask"
+    name = "TropicalNight"
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'zarr'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTask"
+    name = "TropicalNight"
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'test_data_generate.nc'
+    format = "NetCDF v4"
+    [configs.dataset.loader]
+        class = "DaskDataGenerator"
+        name = "DataGenerator"
+        engine = 'netcdf4'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTask"
+    name = "TropicalNight"
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 4
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'test_data_generate.nc'
+    format = "NetCDF v4"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'netcdf4'
