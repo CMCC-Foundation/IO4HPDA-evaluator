@@ -4,7 +4,7 @@ from .task import IO4HPDATask
 
 class IO4HPDAEnvironment(ABC):
 
-    def __init__(self, task: IO4HPDATask, name: str = 'Task'):
+    def __init__(self, task: IO4HPDATask, name: str = 'Environment'):
         self.task = task
         self.name = name
         self.config = None
@@ -16,6 +16,9 @@ class IO4HPDAEnvironment(ABC):
     def teardown(self):
         """Optional: This method will be called at the end of the run to clean the environment"""
         pass
+
+    def prepare_data(self):
+        self.task.prepare_data()
 
     def run(self):
         self.task.run()

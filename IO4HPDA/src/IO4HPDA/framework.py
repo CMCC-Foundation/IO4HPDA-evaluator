@@ -1,11 +1,23 @@
 import time
+from copy import deepcopy
 from datetime import datetime
 import json
 from pathlib import Path
 from .environment import IO4HPDAEnvironment
+import copy
+
+def deep_update(base, override):
+    merged = copy.deepcopy(base)
+
+    for key, value in override.items():
+        if isinstance(value, dict) and key in merged and isinstance(merged[key], dict):
+            merged[key] = deep_update(merged[key], value)
+        else:
+            merged[key] = copy.deepcopy(value)
+
+    return merged
 
 class IO4HPDAFramework:
-    
     def __init__(self, tasks: list[IO4HPDAEnvironment] = [], name: str = 'Benchmark'):
         self.name = name
         self.results = []
@@ -13,7 +25,7 @@ class IO4HPDAFramework:
         self.log_filename = ''
 
     @staticmethod
-    def _get_task_from_config(config, input_dataset: str = None, name: str = None, **kwargs):
+    def _get_task_from_config(config, **kwargs):
         import IO4HPDA
         args = {}
         task = None
@@ -22,27 +34,36 @@ class IO4HPDAFramework:
             args = dict(config)
         if kwargs != {}:
             args.update(kwargs)
-        if input_dataset is None:
-            input_dataset = config['input_dataset']
-        if config != {} and config['operation']:
-            task_type = config['operation']
+        if config != {} and config['task']:
+            task_type = config['task']['class']
             operation = eval(task_type, vars(IO4HPDA))
-            task = operation(input_dataset, **args)
+            if 'kwargs' in config['task']:
+                task_kwargs = config['task']['kwargs']
+            else :
+                task_kwargs = {}
+            print(config)
+            dataloader_type = config['dataset']['loader']['class']
+            dataloader_kwargs = config['dataset']
+            dataloader_kwargs.update(config['dataset']['loader'])
+            dataloader_kwargs.pop('loader', None)
+            dataloader = eval(dataloader_type, vars(IO4HPDA))(**dataloader_kwargs)
+            task = operation(name=config['task']['name'], dataloader=dataloader, **task_kwargs)
         else:
             raise ValueError("No operation set")
-        if config != {} and config['library']:
-            library_type = config['library']
+        if config != {} and config['environment']:
+            library_type = config['environment']['class']
             library = eval(library_type, vars(IO4HPDA))
-            if not name:
-                name = task_type
-            env = library(task, name=name, **args)
+            name = config['environment']['name']
+            kwargs = config['environment']['kwargs']
+            env = library(task, name=name, **kwargs)
         else:
             raise ValueError("No library set")
+
         env.config = config
-        print(f"[+] Add task '{name}' (type {task_type}, library {library_type})")
+        print(f"[+] Add task '{config['task']['name']}' (task type {task_type}, environment type {library_type})")
         return env
 
-    def setup_from_configuration(self, input_dataset: str = None, configs = [], **kwargs):
+    def setup_from_configuration(self, configs = [], **kwargs):
         print(f"[*] Load configuration...")
         if isinstance(configs, str) or isinstance(configs, Path):
             with open(configs, "rb") as f:
@@ -52,12 +73,14 @@ class IO4HPDAFramework:
                 except ImportError:
                     import tomli
                     data = tomli.load(f)
-            configs = data.get('configs', [])
+        configs = data.get('configs', [])
+        global_config = data.get('global_config', {})
+        configs = [deep_update(global_config, config) for config in configs]
         print(f"[*] Configuration loaded")
 
         print(f"[*] Scanning for tasks...")
         for config in configs:
-            env = self._get_task_from_config(config, input_dataset, **kwargs)
+            env = self._get_task_from_config(config, **kwargs)
             if env:
                 self.tasks.append(env)
         print(f"[*] Scanning completed")
@@ -66,7 +89,9 @@ class IO4HPDAFramework:
         for task in self.tasks:
             nn = "s" if iterations > 1 else ""
             print(f"[*] Start task {task.name} ({iterations} iteration{nn})")
-            
+
+            task.prepare_data()
+
             task.setup()
             
             task_metrics = []
@@ -106,7 +131,8 @@ class IO4HPDAFramework:
         self.run_task(iterations)
 
     def _log_to_file(self):
-        self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"
+        if self.log_filename == "":
+            self.log_filename = f"bench_{self.name}_{datetime.now().isoformat()}.json"
         with open(self.log_filename, 'w') as f:
             json.dump(self.results, f, indent=4)
         print(f"[+] Results stored in {self.log_filename}")
