@@ -1,15 +1,27 @@
 import time
 from pathlib import Path
 
+from IO4HPDA import IO4HPDADataLoader
 from IO4HPDA import IO4HPDATask
 from IO4HPDA import IO4HPDAEnvironment
 
 from pyophidia import Client, Task, Experiment, Workflow
 
+class OphidiaDataLoader(IO4HPDADataLoader):
+    def __init__(self, name : str = 'DataLoader', **kwargs):
+        super().__init__(name=name)
+        self.path = kwargs.get("path")
+
+    def load(self):
+        pass
+
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, input_data: list[str], input_tasks: list[Task], experiment: Experiment):
-        super().__init__()
-        self.input_data = input_data
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str], input_tasks: list[Task], experiment: Experiment):
+        super().__init__(name, dataloader)
+        if dataloader:
+            self.input_data = dataloader.path
+        else:
+            self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
         self.workflow = None
@@ -27,7 +39,7 @@ class OphidiaTask(IO4HPDATask):
         self.workflow.submit(exec_mode="sync")
 
 class OphidiaTropicalNights(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: IO4HPDADataLoader = None, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -76,7 +88,7 @@ class OphidiaTropicalNights(OphidiaTask):
         super().setup(client)
 
 class OphidiaMinMaxScaler(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: IO4HPDADataLoader = None, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -130,7 +142,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
         super().setup(client)
 
 class OphidiaAnomalies(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: IO4HPDADataLoader = None, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -199,7 +211,7 @@ class OphidiaAnomalies(OphidiaTask):
         super().setup(client)
 
 class OphidiaImport(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: IO4HPDADataLoader = None, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -233,7 +245,7 @@ class OphidiaImport(OphidiaTask):
         super().setup(client)
 
 class OphidiaImportAndReduce(OphidiaTask):
-    def __init__(self, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, operator: str = "avg", concept_level: str = "A", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: IO4HPDADataLoader = None, input_data: list[str], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -277,7 +289,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         super().setup(client)
 
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task: OphidiaTask, name: str = "Task", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
+    def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
         super().__init__(task, name)
         self.threads = threads
         self.server = server
