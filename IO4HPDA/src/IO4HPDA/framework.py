@@ -88,7 +88,7 @@ class IO4HPDAFramework:
     def run_task(self, iterations: int = 1):
         for task in self.tasks:
             nn = "s" if iterations > 1 else ""
-            print(f"[*] Start task {task.name} ({iterations} iteration{nn})")
+            print(f"[*] Start task '{task.task.name}' over '{task.name}' ({iterations} iteration{nn})")
 
             task.prepare_data()
 
@@ -111,7 +111,7 @@ class IO4HPDAFramework:
                     "info": task_info if task_info else {}
                 })
 
-            print(f"[+] Task {task.name} completed")
+            print(f"[+] Task {task.task.name} completed")
             print(f"[*] Cleaning up")
             task.teardown()
             print(f"[+] Clean-up completed")
