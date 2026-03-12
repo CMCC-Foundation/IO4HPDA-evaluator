@@ -118,7 +118,8 @@ class IO4HPDAFramework:
 
             final_res = {
                 "benchmark_name": self.name,
-                "task_name": task.name,
+                "environment": task.name,
+                "task": task.task.name,
                 "timestamp": datetime.now().isoformat(),
                 "results": task_metrics,
                 "config": task.config if task.config else {}
