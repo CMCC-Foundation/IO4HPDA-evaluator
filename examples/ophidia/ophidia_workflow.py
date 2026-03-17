@@ -25,7 +25,7 @@ framework.setup_from_configuration(configs, input_data=input_data, server=server
 framework.run_task(iterations = 1)
 
 # Benchmark related to Zarr v2
-framework = IO4HPDAFramework(name = "Zarrv2")
+framework = IO4HPDAFramework(tasks = [], name = "Zarrv2")
 input_data=["file:///path/to/datasets/era5_downscaled_" + suffix + ".zarr#mode=zarr", "file:///path/to/datasets/era5_downscaled_" + suffix + "_part2.zarr#mode=zarr"]
 framework.setup_from_configuration(configs, input_data=input_data, server=server)
 framework.run_task(iterations = 1)
