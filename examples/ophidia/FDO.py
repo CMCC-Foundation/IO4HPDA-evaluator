@@ -222,7 +222,7 @@ class FDO:
                     for name, asset in item.assets.items():
                         if name != "reference_file" and ".nc" in asset.href:
                             target = os.path.join(download_path, os.path.basename(asset.href))
-                            if not os.path.exists(download_path):
+                            if not os.path.exists(target):
                                 print("<FDO> get: ", asset.href)
                                 urllib.request.urlretrieve(asset.href, target)
                             #result.append(asset.href)

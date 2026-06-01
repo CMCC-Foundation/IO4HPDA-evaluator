@@ -25,9 +25,11 @@ query = {"cmip6:variable_id": {"eq": variable},
 
 import os
 os.chdir(output_path)
+if output_path[-1] != "/":
+    output_path = output_path + "/"
 
 filelist = fdo.getcollectiondata("Ceda", query, "GET")
-filelist = list(map((output_path+"/").__add__,filelist))
+filelist = list(map(output_path.__add__,filelist))
 result = '\n'
 result = result.join(filelist)
 with open(output_file, 'w') as f:
