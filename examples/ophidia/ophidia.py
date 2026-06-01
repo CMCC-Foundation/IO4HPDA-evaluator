@@ -289,7 +289,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         super().setup(client)
 
 class OphidiaGetAndProcess(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "filelist.txt", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -299,6 +299,8 @@ class OphidiaGetAndProcess(OphidiaTask):
         self.query = query
         self.output_path = output_path
         self.output_file = output_file
+        self.operator = operator
+        self.concept_level = concept_level
         super().__init__(name, dataloader, input_data, None, None)
 
     def setup(self, client: Client, **config):
@@ -312,6 +314,7 @@ class OphidiaGetAndProcess(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
+            self.query[4] = config['measure']
         if config != {} and config['command']:
             self.command = config['command']
         if config != {} and config['catalog']:
@@ -323,6 +326,7 @@ class OphidiaGetAndProcess(OphidiaTask):
         if config != {} and config['experiment']:
             self.query[3] = config['experiment']
         if config != {} and config['variable']:
+            self.measure = config['variable']
             self.query[4] = config['variable']
         if config != {} and config['frequency']:
             self.query[5] = config['frequency']
@@ -330,6 +334,10 @@ class OphidiaGetAndProcess(OphidiaTask):
             self.output_path = config['output_path']
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
+        if config != {} and config['operator']:
+            self.operator = config['operator']
+        if config != {} and config['concept_level']:
+            self.concept_level = config['concept_level']
         exp = Experiment(name="Get and process",
                 author="CMCC",
                 abstract="This workflow searches and imports a dataset from a catalog by using PyOphidia",
@@ -344,6 +352,10 @@ class OphidiaGetAndProcess(OphidiaTask):
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": self.query[5][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
                 dependencies={tg:'input'})
+        te = exp.newTask(name="Reduce data",
+                operator="oph_reduce2",
+                arguments={"operation": self.operator, "concept_level": self.concept_level, "description": "Reduced data"},
+                dependencies={ti:'cube'})
         self.experiment = exp
         self.input_tasks = []
         super().setup(client)
