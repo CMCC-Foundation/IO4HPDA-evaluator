@@ -339,7 +339,7 @@ class OphidiaGetAndProcess(OphidiaTask):
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data",
                 operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " " + self.output_path, "output": self.output_file, "description": "Get data"})
+                arguments={"command": self.command, "args": " ".join(self.query) + " " + self.output_path, "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": self.query[5][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
