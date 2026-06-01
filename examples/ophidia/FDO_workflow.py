@@ -2,6 +2,7 @@
 
 import sys
 if len(sys.argv) < 9:
+    print("Missed arguments")
     sys.exit(1)
 
 catalog = sys.argv[1]
@@ -17,7 +18,7 @@ import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
 query = {"cmip6:variable_id": {"eq": variable},
-         "cmip6:experiment_id": {"eq": experiement},
+         "cmip6:experiment_id": {"eq": experiment},
          "cmip6:institution_id": {"eq": institution},
          "cmip6:frequency": {"eq": frequency},
          "cmip6:source_id": {"eq": model}}
