@@ -221,8 +221,10 @@ class FDO:
                         os.makedirs(download_path, exist_ok=True)
                     for name, asset in item.assets.items():
                         if name != "reference_file" and ".nc" in asset.href:
-                            print("<FDO> get: ", asset.href)
-                            urllib.request.urlretrieve(asset.href, os.path.join(download_path, os.path.basename(asset.href)))
+                            target = os.path.join(download_path, os.path.basename(asset.href))
+                            if not os.path.exists(download_path):
+                                print("<FDO> get: ", asset.href)
+                                urllib.request.urlretrieve(asset.href, target)
                             #result.append(asset.href)
                             result.append(os.path.join(download_path, os.path.basename(asset.href)))
 
