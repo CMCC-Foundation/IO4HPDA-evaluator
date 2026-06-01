@@ -63,7 +63,7 @@ class OphidiaTropicalNights(OphidiaTask):
             self.temp_ref = config['temp_ref']
         exp = Experiment(name="Tropical Nights",
                 author="CMCC",
-                abstract="This workflow evaluate the number of tropical nights per year by using PyOphidia",
+                abstract="This workflow evaluates the number of tropical nights per year by using PyOphidia",
                 exec_mode="sync",
                 on_exit="nop",
                 nthreads=str(self.threads),
@@ -163,7 +163,7 @@ class OphidiaAnomalies(OphidiaTask):
             self.measure = config['measure']
         exp = Experiment(name="Anomalies",
                 author="CMCC",
-                abstract="This workflow evaluate the daily/monthly anomaly by using PyOphidia",
+                abstract="This workflow evaluates the daily/monthly anomaly by using PyOphidia",
                 exec_mode="sync",
                 on_exit="nop",
                 nthreads=str(self.threads),
@@ -232,7 +232,7 @@ class OphidiaImport(OphidiaTask):
             self.measure = config['measure']
         exp = Experiment(name="Import",
                 author="CMCC",
-                abstract="This workflow import a file by using PyOphidia",
+                abstract="This workflow imports a file by using PyOphidia",
                 exec_mode="sync",
                 on_exit="nop",
                 nthreads=str(self.threads),
@@ -272,7 +272,7 @@ class OphidiaImportAndReduce(OphidiaTask):
             self.concept_level = config['concept_level']
         exp = Experiment(name="Import and reduce",
                 author="CMCC",
-                abstract="This workflow import a file and apply a reduction by using PyOphidia",
+                abstract="This workflow imports a file and apply a reduction by using PyOphidia",
                 exec_mode="sync",
                 on_exit="nop",
                 nthreads=str(self.threads),
@@ -286,6 +286,66 @@ class OphidiaImportAndReduce(OphidiaTask):
                 dependencies={ti:'cube'})
         self.experiment = exp
         self.input_tasks = [ti]
+        super().setup(client)
+
+class OphidiaGetAndProcess(OphidiaTask):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "filelist.txt", **kwargs):
+        self.cores = cores
+        self.threads = threads
+        self.frags = frags
+        self.container = container
+        self.measure = measure
+        self.command = command
+        self.query = query
+        self.output_path = output_path
+        self.output_file = output_file
+        super().__init__(name, dataloader, input_data, None, None)
+
+    def setup(self, client: Client, **config):
+        if config != {} and config['cores']:
+            self.cores = config['cores']
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['frags']:
+            self.frags = config['frags']
+        if config != {} and config['container']:
+            self.container = config['container']
+        if config != {} and config['measure']:
+            self.measure = config['measure']
+        if config != {} and config['command']:
+            self.command = config['command']
+        if config != {} and config['catalog']:
+            self.query[0] = config['catalog']
+        if config != {} and config['institution']:
+            self.query[1] = config['institution']
+        if config != {} and config['model']:
+            self.query[2] = config['model']
+        if config != {} and config['experiment']:
+            self.query[3] = config['experiment']
+        if config != {} and config['variable']:
+            self.query[4] = config['variable']
+        if config != {} and config['frequency']:
+            self.query[5] = config['frequency']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
+        if config != {} and config['output_file']:
+            self.output_file = config['output_file']
+        exp = Experiment(name="Get and process",
+                author="CMCC",
+                abstract="This workflow searches and imports a dataset from a catalog by using PyOphidia",
+                exec_mode="sync",
+                on_exit="nop",
+                nthreads=str(self.threads),
+                ncores=str(self.cores))
+        tg = exp.newTask(name="Get data",
+                operator="oph_generic",
+                arguments={"command": self.command, "args": " ".join(self.query) + " " + self.output_path, "output": self.output_file, "description": "Get data"})
+        ti = exp.newTask(name="Import data",
+                operator="oph_importncs",
+                arguments={"imp_dim": "time", "imp_concept_level": self.query[5][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
+                dependencies={tg:'input'})
+        self.experiment = exp
+        self.input_tasks = []
         super().setup(client)
 
 class OphidiaEnv(IO4HPDAEnvironment):
