@@ -50,11 +50,11 @@
     class = "OphidiaGetAndProcess"
     name = "Ophidia Get and Process"
     [configs.task.kwargs]
-        command = "FDO_workflow.py"
         catalog = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae"
         institution = "CMCC"
         model = "CMCC-ESM2"
         experiment = "ssp245"
-        variable= "tasmin"
+        variable = "tasmin"
         frequency = "day"
+        concept_level = "M"
 
