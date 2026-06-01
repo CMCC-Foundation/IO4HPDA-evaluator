@@ -26,9 +26,10 @@ query = {"cmip6:variable_id": {"eq": variable},
 import os
 os.chdir(output_path)
 
-list = fdo.getcollectiondata("Ceda", query, "GET")
+filelist = fdo.getcollectiondata("Ceda", query, "GET")
+filelist = list(map((output_path+"/").__add__,filelist))
 result = '\n'
-result = result.join(list)
+result = result.join(filelist)
 with open(output_file, 'w') as f:
     f.write(result + '\n')
 

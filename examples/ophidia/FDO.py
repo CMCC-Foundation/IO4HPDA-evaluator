@@ -226,7 +226,7 @@ class FDO:
                                 print("<FDO> get: ", asset.href)
                                 urllib.request.urlretrieve(asset.href, target)
                             #result.append(asset.href)
-                            result.append(os.path.join(download_path, os.path.basename(asset.href)))
+                            result.append(target)
 
             elif cat == "Copernicus":
                 print("<FDO> get: 1ac0fa590cde16b446a279caaef8be97.nc")
