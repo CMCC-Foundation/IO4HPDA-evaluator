@@ -13,9 +13,6 @@ frequency = sys.argv[6]
 output_path = sys.argv[7]
 output_file = sys.argv[8]
 
-import os
-os.chdir(output_path)
-
 import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
@@ -25,8 +22,10 @@ query = {"cmip6:variable_id": {"eq": variable},
          "cmip6:frequency": {"eq": frequency},
          "cmip6:source_id": {"eq": model}}
 
-list = fdo.getcollectiondata("Ceda", query, "GET")
+import os
+os.chdir(output_path)
 
+list = fdo.getcollectiondata("Ceda", query, "GET")
 result = '\n'
 result = result.join(list)
 with open(output_file, 'w') as f:
