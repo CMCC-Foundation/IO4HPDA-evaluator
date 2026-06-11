@@ -20,7 +20,7 @@ import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
 query = {"collection": collection,
-         "filetype": filetype",
+         "filetype": filetype,
          "query": {"cmip6:variable_id": {"eq": variable},
                    "cmip6:experiment_id": {"eq": experiment},
                    "cmip6:institution_id": {"eq": institution},
