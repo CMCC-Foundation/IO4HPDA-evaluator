@@ -289,7 +289,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         super().setup(client)
 
 class OphidiaGetAndProcess(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "cmpi6", "nc", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "cmip6", "nc", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -314,7 +314,7 @@ class OphidiaGetAndProcess(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
-            self.query[4] = config['measure']
+            self.query[6] = config['measure']
         if config != {} and config['command']:
             self.command = config['command']
         if config != {} and config['catalog']:
@@ -354,7 +354,7 @@ class OphidiaGetAndProcess(OphidiaTask):
                 arguments={"command": self.command, "args": " ".join(self.query) + " " + self.output_path, "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
-                arguments={"imp_dim": "time", "imp_concept_level": self.query[5][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
+                arguments={"imp_dim": "time", "imp_concept_level": self.query[7][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
                 dependencies={tg:'input'})
         te = exp.newTask(name="Reduce data",
                 operator="oph_reduce2",
