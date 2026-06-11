@@ -289,7 +289,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         super().setup(client)
 
 class OphidiaGetAndProcess(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "cmpi6", "nc", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -319,17 +319,21 @@ class OphidiaGetAndProcess(OphidiaTask):
             self.command = config['command']
         if config != {} and config['catalog']:
             self.query[0] = config['catalog']
+        if config != {} and config['collection']:
+            self.query[1] = config['collection']
+        if config != {} and config['filetype']:
+            self.query[2] = config['filetype']
         if config != {} and config['institution']:
-            self.query[1] = config['institution']
+            self.query[3] = config['institution']
         if config != {} and config['model']:
-            self.query[2] = config['model']
+            self.query[4] = config['model']
         if config != {} and config['experiment']:
-            self.query[3] = config['experiment']
+            self.query[5] = config['experiment']
         if config != {} and config['variable']:
             self.measure = config['variable']
-            self.query[4] = config['variable']
+            self.query[6] = config['variable']
         if config != {} and config['frequency']:
-            self.query[5] = config['frequency']
+            self.query[7] = config['frequency']
         if config != {} and config['output_path']:
             self.output_path = config['output_path']
         if config != {} and config['output_file']:
@@ -397,7 +401,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             rthreads = self.client.get_cluster_size()
         print(f"[+] All the I/O servers are running")
         if self.container:
-            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|rlat|rlon;hierarchy=oph_time|oph_base|oph_base;")
+            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base;")
 
     def teardown(self):
         if self.container:

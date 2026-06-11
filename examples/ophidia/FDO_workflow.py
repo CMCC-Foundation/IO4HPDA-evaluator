@@ -1,24 +1,26 @@
 #!/usr/bin/env python
 
 import sys
-if len(sys.argv) < 9:
+if len(sys.argv) < 11:
     print("Missed arguments")
     sys.exit(1)
 
 catalog = sys.argv[1]
-institution = sys.argv[2]
-model = sys.argv[3]
-experiment = sys.argv[4]
-variable = sys.argv[5]
-frequency = sys.argv[6]
-output_path = sys.argv[7]
-output_file = sys.argv[8]
+collection = sys.argv[2]
+filetype = sys.argv[3]
+institution = sys.argv[4]
+model = sys.argv[5]
+experiment = sys.argv[6]
+variable = sys.argv[7]
+frequency = sys.argv[8]
+output_path = sys.argv[9]
+output_file = sys.argv[10]
 
 import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
-query = {"collection": "cmip6",
-         "filetype": "nc",
+query = {"collection": collection,
+         "filetype": filetype",
          "query": {"cmip6:variable_id": {"eq": variable},
                    "cmip6:experiment_id": {"eq": experiment},
                    "cmip6:institution_id": {"eq": institution},
