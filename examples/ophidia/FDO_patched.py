@@ -207,8 +207,6 @@ class FDO:
 
         elif mode == "GET":
             if cat == "Ceda":
-                import ssl
-                ssl._create_default_https_context = ssl._create_unverified_context
                 search = self._catalog.search(
                         collections=["cmip6"], query=query,
                         #query={"cmip6:variable_id": {"eq": "tas"},
