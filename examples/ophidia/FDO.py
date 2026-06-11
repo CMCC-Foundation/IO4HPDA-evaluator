@@ -1,15 +1,12 @@
-# Copyright (c) 2025 Beate Kruess, DKRZ
-#
-# This software is provided "as is" without any express or implied warranties.
-# You may use, copy, modify, and distribute this file in accordance with the
-# terms of the MIT license.
+#!/usr/bin/env python
 
 import pystac_client
 import requests
 import json
 import warnings
+from pathlib import Path
 import urllib.request
-import os
+import shutil
 
 
 class Dtr:
@@ -28,8 +25,7 @@ class Dtr:
         else:
             # API Token Userebene
             self._apiurl = "https://typeapi.lab.pidconsortium.net/v1/types/"
-        # self._headers = {"Content-Type: application/json"}
-        # self._headers = {"accept": "application/json", "authorization": f"Bearer {self._jwt}"}
+
         self._headers = {"accept": "application/json", "Content-Type": "application/json"}
         self._testmode = testmode
 
@@ -44,26 +40,34 @@ class Dtr:
 
 
 class Handle:
+    """ Handle class: methods to manage Handle metadata retrieval (get)
+    via Handle REST API (https://hdl.handle.net/api/handles/)
+    """
+
     def __init__(self) -> None:
         self._restapi = "https://hdl.handle.net/api/handles/"
 
-    def get_handle(self, handle: str) -> bytes:
+    def get(self, handle: str) -> bytes:
         r = requests.get(self._restapi + handle)
         return r.content
 
 
 class FDO:
+    """ FDO class: methods to manage FDO metadata
+    via STAC
+    """
+
     def __init__(self, handle: str) -> None:
         # read FDO config type
         self._hdl = handle
-        self._json = Handle.get_handle(Handle(), handle)
+        self._json = Handle.get(Handle(), handle)
         self._FDO_type = self._getfdotype(self._json)
 
         if self._FDO_type == "FDO_ConfigType_5":
             self._typeref = self._getfdorefs("FDO_Type_Ref", self._json)
             self._genreref = self._getfdorefs("FDO_Genre_Ref", self._json)
             self._data = self._getfdorefs("FDO_Data_MD_Locs", self._json)
-            # self._rightsref = Handle.get_handle(Handle(), self._MDrefs.replace("[", "").replace("]", ""))
+
             # read catalog json
             r = requests.get(self._data)
             self._validated = self._validate(r.text)
@@ -94,9 +98,9 @@ class FDO:
         print("<FDO> Valid Stac catalog: ", self._validated, "title: ", self._catalog.title)
         for i in range(0, len(parsed["values"])):
             print("<FDO> Index: {} Type: {} Value: {}".format(
-                        parsed["values"][i]["index"],
-                        parsed["values"][i]["type"],
-                        parsed["values"][i]["data"]["value"]))
+                parsed["values"][i]["index"],
+                parsed["values"][i]["type"],
+                parsed["values"][i]["data"]["value"]))
         print("<FDO> =====================================================")
 
     def showinfo(self) -> None:
@@ -116,11 +120,11 @@ class FDO:
     @classmethod
     def _getfdotype(cls, jsonbytes: bytes) -> str:
         value = cls._getfdorefs("FDO_Profile_Ref", jsonbytes)
-        jsb = Handle.get_handle(Handle(), value)
+        jsb = Handle.get(Handle(), value)
         xurl = cls._getfdorefs("10320/loc", jsb)
         start = xurl.find("<location href=")
         ende = xurl.find("\" weight=")
-        url = xurl[start+16:ende]
+        url = xurl[start + 16:ende]
         # diese URL meldet - machmal - Server Fehler 500 ???
         # https://typeapi.lab.pidconsortium.net/v1/types/schema/21.T11969/141bf451b18a79d0fe66
         # url = "https://typeregistry.lab.pidconsortium.net/objects/21.T11969/141bf451b18a79d0fe66"
@@ -142,149 +146,317 @@ class FDO:
     def get_catalogdata(self) -> []:
         return self._catalog.get_collections()
 
-    def getcollectiondata(self, cat: str, query: {}, mode: str) -> list:
-        print("<FDO> load data for catalog = ", cat)
-        print("<FDO> filter = ", query)
-        result = []
+    def _validquery(self, query: dict) -> bool:
+        # CEDA query check
+        if self._hdl == "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae":
+            if query["collection"] != "" and query["query"] != "":
+                return True
+        return False
 
-        if mode == "SHOW":
-            if len(query) == 0:
-                li = 0
-                try:
-                    for collection in self._catalog.get_collections():
-                        print(li, ": ", collection.id, ' ', collection.title)
-                        li = li + 1
-                except:
-                    print("<FDO> It's not possible to read this catalog: ", cat)
+    @staticmethod
+    def _matches_asset(asset, filetype: str) -> bool:
+        href = str(asset.href).lower()
+        media_type = (asset.media_type or "").lower()
 
-            else:
-                if cat == "Ceda":
-                    search = self._catalog.search(
-                            collections=["cmip6"], query=query,
-                            #query={"cmip6:variable_id": {"eq": "tas"},
-                            #       "cmip6:experiment_id": {"eq": exp},
-                            #       "cmip6:institution_id": {"eq": "MPI-M"},
-                            #       "cmip6:frequency": {"eq": "mon"},
-                            #       "cmip6:source_id": {"eq": "MPI-ESM1-2-LR"}},
-                            max_items=1)
+        match filetype:
+            case "nc":
+                return (
+                        href.endswith(".nc")
+                        or media_type in {
+                            "application/x-netcdf",
+                            "application/netcdf"
+                        }
+                )
+            case "zarr":
+                return (
+                        href.endswith(".zarr")
+                        or "zarr" in media_type
+                )
+            case _:
+                return False
 
-                    li = 0
-                    for item in search.items():
-                        # print(item.id, item.assets, item.properties, item.extra_fields)
-                        download_path = os.path.join(item.collection_id, item.id)
-                        for name, asset in item.assets.items():
-                            if name != "reference_file" and ".nc" in asset.href:
-                                li = li + 1
-                                #print(li, ": ", asset.href, os.path.join(download_path, os.path.basename(asset.href)))
-                                #result.append(asset.href)
-                                result.append(os.path.join(download_path, os.path.basename(asset.href)))
+    def showcollectiondata(self, query: dict) -> list[str]:
+        # print(f"<FDO> GET data for catalog = {self._catalog} and filter {query}")
+        if not query:
+            return [
+                    f"collection id: {collection.id}; title: {collection.title}"
+                    for collection in self._catalog.get_collections()
+                   ]
 
-                else:
-                    for collection in self._catalog.get_collections():
-                        if collection.id == query.get("id") or collection.title == query.get("title"):
-                            print(collection.id, collection.title, collection.description)
-                            break
+        if not self._validquery(query):
+            return []
 
-                        if cat == 'Clm_air.temp_era5.copernicus':
-                            li = 0
-                            for item in collection.get_items():
-                                # print(item.id, item.assets, item.properties, item.extra_fields)
-                                download_path = os.path.join(item.collection_id, item.id)
-                                for name, asset in item.assets.items():
-                                    if name == query.get("name"):
-                                        li = li + 1
-                                        #print(li, ": ", name, asset.href, os.path.join(download_path, os.path.basename(asset.href)))
-                                        result.append(asset.href)
+        search = self._catalog.search(
+                collections=[query["collection"]],
+                query=query["query"],
+                max_items=1)
 
-                        elif cat == 'Copernicus':
-                            print("<FDO> catalog does not support item search")
-                            print("<FDO> use extra_fields parameter: ", collection.extra_fields.get("sci:doi"))
-                            # https://doi.org/10.24381/cds.68d2bb30
-                            # r = requests.get("https://doi.org/10.24381/cds.68d2bb30")
-                            # print(r.content)
+        filetype = query["filetype"].lower()
+        filelist: list[str] = []
 
-        elif mode == "GET":
-            if cat == "Ceda":
-                import ssl
-                ssl._create_default_https_context = ssl._create_unverified_context
-                search = self._catalog.search(
-                        collections=["cmip6"], query=query,
-                        #query={"cmip6:variable_id": {"eq": "tas"},
-                        #       "cmip6:experiment_id": {"eq": exp},
-                        #       "cmip6:institution_id": {"eq": "MPI-M"},
-                        #       "cmip6:frequency": {"eq": "mon"},
-                        #       "cmip6:source_id": {"eq": "MPI-ESM1-2-LR"}},
-                        max_items=1)
-                for item in search.items():
-                    download_path = os.path.join(item.collection_id, item.id)
-                    if not os.path.exists(download_path):
-                        os.makedirs(download_path, exist_ok=True)
-                    for name, asset in item.assets.items():
-                        if name != "reference_file" and ".nc" in asset.href:
-                            target = os.path.join(download_path, os.path.basename(asset.href))
-                            if not os.path.exists(target):
-                                print("<FDO> get: ", asset.href)
-                                urllib.request.urlretrieve(asset.href, target)
-                            #result.append(asset.href)
-                            result.append(target)
+        for item in search.items():
+            for assetname, asset in item.assets.items():
+                if assetname == "reference_file" or not self._matches_asset(asset, filetype):
+                    continue
+                filelist.append(str(asset.href))
 
-            elif cat == "Copernicus":
-                print("<FDO> get: 1ac0fa590cde16b446a279caaef8be97.nc")
+        return filelist
 
-        return result
+
+    """ Download files according to the query filter.
+    If a download path exists, it becomes the entrance. If verbose is true, the method explains 
+    what is happening. The method checks if a file already exists in the download area and if the 
+    source and destination have the same file size. If true, the file is skipped. 
+    The method returns a list of paths offering all the files that were actually downloaded.
+    """
+    def getcollectiondata(self, query: dict, downloadpath: Path = None, verbose: bool = False) -> list[Path]:
+
+        if not query or not self._validquery(query):
+            return []
+
+        search = self._catalog.search(
+                collections=[query["collection"]],
+                query=query["query"],
+                max_items=1)
+
+        filelist: list[Path] = []
+        filetype = query["filetype"].lower()
+
+        for item in search.items():
+            targetdir = (
+                Path(item.collection_id) / item.id
+                if not downloadpath
+                else Path(downloadpath) / item.collection_id / item.id
+            )
+
+            targetdir.mkdir(parents=True, exist_ok=True)
+
+            for assetname, asset in item.assets.items():
+                if assetname == "reference_file" or not self._matches_asset(asset, filetype):
+                    continue
+                destination = targetdir / Path(asset.href).name
+
+                with urllib.request.urlopen(asset.href) as strp:
+                    sizebsrc = strp.length
+                    if destination.exists():
+                        sizebdest = destination.stat().st_size
+                    else:
+                        sizebdest = 0
+                    if sizebsrc is not None and sizebsrc == sizebdest:
+                        if verbose:
+                            print(f"{destination} aready exists -> SKIP")
+                        continue
+                    if verbose:
+                        print(f"Download {asset.href} length in bytes {sizebsrc}")
+
+                    with destination.open("wb") as fp:
+                        shutil.copyfileobj(strp, fp)
+
+                filelist.append(destination)
+
+        return filelist
+
 
 def main():
-
-    # Orcestra catalogue
-    fdo = FDO("21.T14995/1554ed15-276a-4ddf-b35d-bd3625c6bb86")
-    fdo.showinfo()
-    # show collection list
-    query = {}
-    fdo.getcollectiondata("Orcestra", query, "SHOW")
-
-    # ESA catalogue
-    fdo = FDO("21.T14995/3cd32f8d-0baa-4849-854d-a7b75ac6d92e")
-    fdo.showinfo()
-    # show collection list
-    query = {}
-    fdo.getcollectiondata("Esamaap", query, "SHOW")
-    # show only EarthCARE ESA L2 Products
-    query = {"title": "EarthCARE ESA L2 Products"}
-    fdo.getcollectiondata("Esamaap", query, "SHOW")
-
-    # Ceda Stac für z.B. CMIP6, hier könnte der Download im Notebook gezeigt werden
+    # CEDA STAC demo
+    # open CEDA STAC catalog using FDO
     fdo = FDO("21.T14995/bc915619-6220-4c01-aa64-0047c1026bae")
-    query = {"cmip6:variable_id": {"eq": "tas"},
-             "cmip6:institution_id": {"eq": "MPI-M"},
-             "cmip6:frequency": {"eq": "mon"},
-             "cmip6:source_id": {"eq": "MPI-ESM1-2-LR"}},
-    # Stac Item Anzeige
-    fdo.getcollectiondata("Ceda", query, "SHOW")
-
-    # Stac Item Download
-    #fdo.getcollectiondata("Ceda", query, "GET")
-
-    # ERA5 Tif, nur Demo, Daten werden nicht gebraucht
-    fdo = FDO("21.T14995/d9a69c0d-1599-4560-ae2f-e0fc2427db14")
+    # show some FDO details
     fdo.showinfo()
-    query = {}
-    #fdo.getcollectiondata("Clm_air.temp_era5.copernicus", query, "SHOW")
 
-    query = {"title": "ERA5 monthly land air temperature",
-             "name": "clm_air.temp_era5.copernicus_av_1km"}
+    # show CEDA catalog collection entries - method 1
+    collections = fdo.get_catalogdata()
+    for coll in collections:
+        print(coll)
 
-    # fdo.getcollectiondata("Clm_air.temp_era5.copernicus", query, "SHOW")
+    # show CEDA catalog collection entries - method 2
+    print(fdo.showcollectiondata({}))
 
-    # ERA5 Copernicus, leider müssen die Daten manuell geladen werden, ebenfalls nur Demo
-    fdo = FDO("21.T14995/e4ee4e6e-84c4-47b0-ab5c-b70efaab7808")
-    fdo.showinfo()
-    query = {"title": "ERA5-Land monthly averaged data from 1950 to present",
-             "variable": "t2m"}
+    # get CEDA CMIP6 collection data
+    # example 1
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:institution_id": {"eq": "MPI-M"},
+                       "cmip6:frequency": {"eq": "mon"},
+                       "cmip6:source_id": {"eq": "MPI-ESM1-2-LR"}}}
 
-    # fdo.getcollectiondata("Copernicus", query, "SHOW")
-    #fdo.getcollectiondata("Copernicus", query, "GET")
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    files = fdo.getcollectiondata(query, Path("downloadarea"), True)
+    print(f"# files downloaded: {len(files)}")
+    print(files)
 
+    # example 2
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tasmin"},
+                       "cmip6:experiment_id": {"eq": "ssp245"},
+                       "cmip6:institution_id": {"eq": "CMCC"},
+                       "cmip6:frequency": {"eq": "day"},
+                       "cmip6:source_id": {"eq": "CMCC-ESM2"}}}
+
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+
+    # other testcases
+    """    
+    CMCC/CMCC-ESM2/{scenario}/r1i1p1f1/day/
+    where {scenario} is ssp126, ssp245, ssp370, ssp585 if available.
+    """
+    print("=====================================================")
+    print("CMCC/CMCC-ESM2/{scenario}/r1i1p1f1/day/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "ssp126"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f1"},
+                       "cmip6:institution_id": {"eq": "CMCC"},
+                       "cmip6:frequency": {"eq": "day"},
+                       "cmip6:source_id": {"eq": "CMCC-ESM2"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    files = fdo.getcollectiondata(query, Path("DOWNLOADS"), True)
+    print(f"# files downloaded: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    NCC/NorESM2-MM/{scenario}/r1i1p1f1/day/
+    where {scenario} is ssp126, ssp245, ssp370, ssp585 if available.
+    """
+    print("=====================================================")
+    print("NCC/NorESM2-MM/{scenario}/r1i1p1f1/day/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "ssp126"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f1"},
+                       "cmip6:institution_id": {"eq": "NCC"},
+                       "cmip6:frequency": {"eq": "day"},
+                       "cmip6:source_id": {"eq": "NorESM2-MM"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    NCAR/CESM2/{scenario}/r1i1p1f1/day/
+    where {scenario} is ssp126, ssp245, ssp370, ssp585 if available.
+    """
+    print("=====================================================")
+    print("NCAR/CESM2/{scenario}/r1i1p1f1/day/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "historical"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f1"},
+                       "cmip6:institution_id": {"eq": "NCAR"},
+                       "cmip6:frequency": {"eq": "day"},
+                       "cmip6:source_id": {"eq": "CESM2"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    MPI-M/MPI-ESM1-2-HR/{scenario}/r1i1p1f1/day/
+    where {scenario} is ssp126, ssp245, ssp370, ssp585 if available.
+    """
+    print("=====================================================")
+    print("MPI-M/MPI-ESM1-2-HR/{scenario}/r1i1p1f1/day/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "historical"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f1"},
+                       "cmip6:institution_id": {"eq": "MPI-M"},
+                       "cmip6:frequency": {"eq": "day"},
+                       "cmip6:source_id": {"eq": "MPI-ESM1-2-HR"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    files = fdo.getcollectiondata(query, Path(""), True)
+    print(f"# files downloaded: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    CMCC/CMCC-CM2-VHR4/highres-future/r1i1p1f1/6hrPlevPt/
+    """
+    print("=====================================================")
+    print("CMCC/CMCC-CM2-VHR4/highres-future/r1i1p1f1/6hrPlevPt/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "highres-future"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f1"},
+                       "cmip6:institution_id": {"eq": "CMCC"},
+                       "cmip6:table_id": {"eq": "6hrPlevPt"},
+                       "cmip6:source_id": {"eq": "CMCC-CM2-VHR4"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    EC-Earth-Consortium/EC-Earth3P-HR/highres-future/r1i1p2f1/6hrPlevPt/
+    """
+    print("=====================================================")
+    print("EC-Earth-Consortium/EC-Earth3P-HR/highres-future/r1i1p2f1/6hrPlevPt/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "highres-future"},
+                       "cmip6:variant_label": {"eq": "r1i1p2f1"},
+                       "cmip6:institution_id": {"eq": "EC-Earth-Consortium"},
+                       "cmip6:table_id": {"eq": "6hrPlevPt"},
+                       "cmip6:source_id": {"eq": "EC-Earth3P-HR"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    MPI-M/MPI-ESM1-2-HR/highres-future/r1i1p1f1/6hrPlevPt/
+    """
+    print("=====================================================")
+    print("MPI-M/MPI-ESM1-2-HR/highres-future/r1i1p1f1/6hrPlevPt/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "highres-future"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f1"},
+                       "cmip6:institution_id": {"eq": "MPI-M"},
+                       "cmip6:table_id": {"eq": "6hrPlevPt"},
+                       "cmip6:source_id": {"eq": "MPI-ESM1-2-HR"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    print("=====================================================")
+
+    """
+    CNRM-CERFACS/CNRM-CM6-1-HR/highres-future/r1i1p1f2/6hrPlevPt/
+    """
+    print("=====================================================")
+    print("CNRM-CERFACS/CNRM-CM6-1-HR/highres-future/r1i1p1f2/6hrPlevPt/")
+    query = {"collection": "cmip6",
+             "filetype": "nc",
+             "query": {"cmip6:variable_id": {"eq": "tas"},
+                       "cmip6:experiment_id": {"eq": "highres-future"},
+                       "cmip6:variant_label": {"eq": "r1i1p1f2"},
+                       "cmip6:institution_id": {"eq": "CNRM-CERFACS"},
+                       "cmip6:table_id": {"eq": "6hrPlevPt"},
+                       "cmip6:source_id": {"eq": "CNRM-CM6-1-HR"}}}
+    files = fdo.showcollectiondata(query)
+    print(f"# files found: {len(files)}")
+    print(files)
+    print("=====================================================")
 
 
 if __name__ == "__main__":
     main()
+
