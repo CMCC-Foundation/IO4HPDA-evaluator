@@ -1,3 +1,5 @@
+#!/usr/bin/env python
+
 # Copyright (c) 2025 Beate Kruess, DKRZ
 #
 # This software is provided "as is" without any express or implied warranties.

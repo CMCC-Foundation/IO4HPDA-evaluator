@@ -17,18 +17,22 @@ output_file = sys.argv[8]
 import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
-query = {"cmip6:variable_id": {"eq": variable},
-         "cmip6:experiment_id": {"eq": experiment},
-         "cmip6:institution_id": {"eq": institution},
-         "cmip6:frequency": {"eq": frequency},
-         "cmip6:source_id": {"eq": model}}
+query = {"collection": "cmip6",
+         "filetype": "nc",
+         "query": {"cmip6:variable_id": {"eq": variable},
+                   "cmip6:experiment_id": {"eq": experiment},
+                   "cmip6:institution_id": {"eq": institution},
+                   "cmip6:frequency": {"eq": frequency},
+                   "cmip6:source_id": {"eq": model}}}
 
 import os
 os.chdir(output_path)
 if output_path[-1] != "/":
     output_path = output_path + "/"
 
-filelist = fdo.getcollectiondata("Ceda", query, "GET")
+from pathlib import Path
+filelist = fdo.getcollectiondata(query, Path(output_path))
+
 filelist = list(map(output_path.__add__,filelist))
 result = '\n'
 result = result.join(filelist)
