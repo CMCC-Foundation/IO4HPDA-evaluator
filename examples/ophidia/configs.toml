@@ -55,6 +55,7 @@
         model = "CMCC-ESM2"
         experiment = "ssp245"
         variable = "tasmin"
+        measure = "tasmin"
         frequency = "day"
         concept_level = "M"
 
