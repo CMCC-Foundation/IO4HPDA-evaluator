@@ -235,6 +235,7 @@ class FDO:
                 if assetname == "reference_file" or not self._matches_asset(asset, filetype):
                     continue
                 destination = targetdir / Path(asset.href).name
+                filelist.append(destination)
 
                 with urllib.request.urlopen(asset.href) as strp:
                     sizebsrc = strp.length
@@ -251,8 +252,6 @@ class FDO:
 
                     with destination.open("wb") as fp:
                         shutil.copyfileobj(strp, fp)
-
-                filelist.append(destination)
 
         return filelist
 
