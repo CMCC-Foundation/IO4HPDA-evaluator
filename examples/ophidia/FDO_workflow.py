@@ -35,9 +35,6 @@ if output_path[-1] != "/":
 from pathlib import Path
 filelist = fdo.getcollectiondata(query, Path(output_path))
 
-filelist = list(map(output_path.__add__,filelist))
-result = '\n'
-result = result.join(filelist)
-with open(output_file, 'w') as f:
-    f.write(result + '\n')
+with open(output_file, "w") as f:
+    f.write("\n".join(str(p) for p in filelist) + "\n")
 
