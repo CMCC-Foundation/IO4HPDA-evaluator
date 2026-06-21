@@ -436,17 +436,17 @@ class OphidiaVorticity(OphidiaTask):
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "output": "lat_" + self.output_file, "extract": "yes"})
 
- 		self.query[6] = self.measures[0]
+        self.query[6] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + "_" + self.output_file, "extract": "yes"})
 
-		self.query[6] = self.measures[1]
+        self.query[6] = self.measures[1]
         t1_u = exp.newTask(name="Get U",
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + "_" + self.output_file, "extract": "yes"})
 
-		self.query[6] = self.measures[2]
+        self.query[6] = self.measures[2]
         t1_v = exp.newTask(name="Get V",
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + "_" + self.output_file, "extract": "yes"})
