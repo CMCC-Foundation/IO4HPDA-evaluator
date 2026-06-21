@@ -351,7 +351,7 @@ class OphidiaGetAndProcess(OphidiaTask):
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data",
                 operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " " + self.output_path, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": self.query[7][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -360,6 +360,223 @@ class OphidiaGetAndProcess(OphidiaTask):
                 operator="oph_reduce2",
                 arguments={"operation": self.operator, "concept_level": self.concept_level, "description": "Reduced data"},
                 dependencies={ti:'cube'})
+        self.experiment = exp
+        self.input_tasks = []
+        super().setup(client)
+
+class OphidiaVorticity(OphidiaTask):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "cmip6", "nc", "CMCC", "CMCC-ESM2", "ssp245", "psl", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", **kwargs):
+        self.cores = cores
+        self.threads = threads
+        self.frags = frags
+        self.container = container
+        self.command = command
+        self.query = query
+        self.output_path = output_path
+        self.output_file = output_file
+        self.output_variable1 = "msl"
+        self.output_variable2 = "vo_850"
+        self.lat_range = "0:70"
+        self.lon_range = "100:320"
+        self.plev_name = "plev"
+        self.plev_type = "float"
+        self.regrid_script = "/path/to/IO4HPDA-evaluator/examples/ophidia/regrid.sh"
+        self.merge_script = "/path/to/IO4HPDA-evaluator/examples/ophidia/merge.sh"
+        self.new_grid = "r880x280"
+        self.eq_radius = "6378137" # m
+        self.pol_radius = "6356752" # m
+        self.measures = ["psl", "uas", "vas"]
+        super().__init__(name, dataloader, input_data, None, None)
+
+    def setup(self, client: Client, **config):
+        if config != {} and config['cores']:
+            self.cores = config['cores']
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['frags']:
+            self.frags = config['frags']
+        if config != {} and config['container']:
+            self.container = config['container']
+        if config != {} and config['command']:
+            self.command = config['command']
+        if config != {} and config['catalog']:
+            self.query[0] = config['catalog']
+        if config != {} and config['collection']:
+            self.query[1] = config['collection']
+        if config != {} and config['filetype']:
+            self.query[2] = config['filetype']
+        if config != {} and config['institution']:
+            self.query[3] = config['institution']
+        if config != {} and config['model']:
+            self.query[4] = config['model']
+        if config != {} and config['experiment']:
+            self.query[5] = config['experiment']
+        if config != {} and config['variable']:
+            self.measure = config['variable']
+            self.query[6] = config['variable']
+        if config != {} and config['frequency']:
+            self.query[7] = config['frequency']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
+        if config != {} and config['output_file']:
+            self.output_file = config['output_file']
+        if config != {} and config['measures']:
+            self.measures = config['measures']
+
+        exp = Experiment(name="Vorticity",
+                    author="CMCC",
+                    abstract="This workflow evaluate the wind vorticity dv/dlon - du/dlat given the wind components u and v using PyOphidia",
+                    exec_mode="sync",
+                    host_partition=partition,
+                    nthreads=str(self.threads),
+                    ncores=str(self.cores),
+                    on_exit="oph_fastdelete")
+
+        t1_lat = exp.newTask(name="Get latitude",
+                    operator="oph_generic",
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "output": "lat_" + self.output_file, "extract": "yes"})
+
+ 		self.query[6] = self.measures[0]
+        t1_psl = exp.newTask(name="Get PSL",
+                    operator="oph_generic",
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + self.output_file, "extract": "yes"})
+
+		self.query[6] = self.measures[1]
+        t1_u = exp.newTask(name="Get U",
+                    operator="oph_generic",
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + self.output_file, "extract": "yes"})
+
+		self.query[6] = self.measures[2]
+        t1_v = exp.newTask(name="Get V",
+                    operator="oph_generic",
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + self.output_file, "extract": "yes"})
+            
+        t2 = exp.newTask(name="Import latitude",
+                    operator="oph_importnc2",
+                    arguments={"imp_dim": "lat", "measure": "lat", "container": self.container, "nfrag": "1", "subset_dims": "lat", "subset_filter": self.lat_range, "subset_type": "coord"},
+                    dependencies={t1_lat:'input'})
+    
+        t3a = exp.newTask(name="Change unit of latitude",
+                    operator="oph_apply",
+                    arguments={"query": "oph_matheval('oph_double','oph_float',measure,'pi*x/180')"},
+                    dependencies={t2:'cube'})
+    
+        t3b = exp.newTask(name="Evaluate radius factor",
+                    operator="oph_apply",
+                    arguments={"query": "oph_matheval(measure,'sqrt((("+self.eq_radius+"^2*cos(x))^2+("+self.pol_radius+"^2*sin(x))^2)/(("+self.eq_radius+"*cos(x))^2+("+self.pol_radius+"*sin(x))^2))*pi/180')", "measure_type": "auto"},
+                    dependencies={t3a:'cube'})
+    
+        t3c = exp.newTask(name="Evaluate latitude factor",
+                    operator="oph_apply",
+                    arguments={"query": "oph_matheval(measure,'sqrt((("+self.eq_radius+"^2*cos(x))^2+("+self.pol_radius+"^2*sin(x))^2)/(("+self.eq_radius+"*cos(x))^2+("+self.pol_radius+"*sin(x))^2))*pi/180*cos(x)')", "measure_type": "auto"},
+                    dependencies={t3a:'cube'})
+    
+        t4 = exp.newTask(name="Iterate on time",
+                    operator="oph_for",
+                    arguments={"parallel": "yes", "key": "source"},
+                    dependencies={t1_psl:'input'})
+        
+        tp1 = exp.newTask(name="Import PSL",
+                    operator="oph_importnc2",
+                    arguments={"imp_dim": "lat", "measure": self.measures[0], "input": "@{source_path}/" + self.measures[0] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    dependencies={t4:''})
+    
+        tp2 = exp.newTask(name="Rename measure",
+                    operator="oph_apply",
+                    arguments={"measure": self.output_variable1},
+                    dependencies={tp1:'cube'})
+    
+        tp3 = exp.newTask(name="Export PSL",
+                    operator="oph_exportnc2",
+                    arguments={"output": self.output_path + "/psl_@{source_file+3}"},
+                    dependencies={tp2:'cube'})
+    
+        tp4 = exp.newTask(name="Regrid PSL",
+                    operator="oph_generic",
+                    arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_psl_@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
+                    dependencies={tp3:'input'})
+    
+        tu1 = exp.newTask(name="Import U",
+                    operator="oph_importnc2",
+                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{source_path}/" + self.measures[1] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    dependencies={t4:''})
+    
+        tu1b = exp.newTask(name="Put radius factor",
+                    operator="oph_intercube", 
+                    arguments={ "operation": "div", "cube2_is_array": "yes" },
+                    dependencies={tu1:'cube', t3b:'cube2'})
+    
+        tu2 = exp.newTask(name="Evaluate du/dlat",
+                    operator="oph_apply",
+                    arguments={"query": "oph_gsl_spline(measure,dimension,dimension,1)", "measure_type": "auto"},
+                    dependencies={tu1b:'cube'})
+    
+        tu3 = exp.newTask(name="Rollup U",
+                    operator="oph_rollup",
+                    arguments={},
+                    dependencies={tu2:'cube'})
+    
+        tu4 = exp.newTask(name="Permute U",
+                    operator="oph_permute",
+                    arguments={"dim_pos": "2,1"},
+                    dependencies={tu3:'cube'})
+    
+        tv1 = exp.newTask(name="Import V",
+                    operator="oph_importnc2",
+                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{source_path}/" + self.measures[2] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    dependencies={t4:''})
+    
+        tv2 = exp.newTask(name="Evaluate dv/dlon",
+                    operator="oph_apply",
+                    arguments={"query": "oph_gsl_spline(measure,dimension,dimension,1)", "measure_type": "auto"},
+                    dependencies={tv1:'cube'})
+    
+        tv3 = exp.newTask(name="Rollup V",
+                    operator="oph_rollup",
+                    arguments={},
+                    dependencies={tv2:'cube'})
+    
+        tv4 = exp.newTask(name="Put latitude factor",
+                    operator="oph_intercube", 
+                    arguments={ "operation": "div", "cube2_is_array": "yes", "extension_type": "interlace" },
+                    dependencies={tv3:'cube', t3c:'cube2'})
+    
+        t5 = exp.newTask(name="Evaluate vorticity",
+                    operator="oph_intercube", 
+                    arguments={ "measure": output_variable2 },
+                    dependencies={tv4:'cube', tu4:'cube2'})
+    
+        t6 = exp.newTask(name="Delete metadata",
+                    operator="oph_metadata", 
+                    arguments={ "mode": "delete", "variable": output_variable2, "metadata_key": "comment" },
+                    on_error="skip",
+                    dependencies={t5:'cube'})
+    
+        t7 = exp.newTask(name="Update metadata",
+                    operator="oph_metadata", 
+                    arguments={ "mode": "update", "variable": self.output_variable2, "metadata_key": "standard_name|long_name|units", "metadata_value": "atmosphere_relative_vorticity|Vorticity (relative)|s**-1", "force": "yes" },
+                    dependencies={t6:'cube'})
+    
+        t8 = exp.newTask(name="Export VO",
+                    operator="oph_exportnc2",
+                    arguments={"output": self.output_path + "/vo_@{source_file+3}"},
+                    dependencies={t7:'cube'})
+    
+        t9 = exp.newTask(name="Regrid VO",
+                    operator="oph_generic",
+                    arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_vo_@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
+                    dependencies={t8:'input'})
+    
+        t10 = exp.newTask(name="Merge outputs",
+                    operator="oph_generic",
+                    arguments={"command": self.merge_script, "output": self.output_path + "/both_@{source_file+3}", "args": self.output_variable1},
+                    dependencies={tp4:'input', t9:'input'})
+        
+        t19 = exp.newTask(name="End iteration",
+                    operator="oph_endfor",
+                    arguments={},
+                    dependencies={t10:''})
+    
         self.experiment = exp
         self.input_tasks = []
         super().setup(client)
@@ -401,7 +618,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             rthreads = self.client.get_cluster_size()
         print(f"[+] All the I/O servers are running")
         if self.container:
-            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base;")
+            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;")
 
     def teardown(self):
         if self.container:
