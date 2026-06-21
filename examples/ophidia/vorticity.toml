@@ -2,7 +2,7 @@
 [global_config.task]
     [global_config.task.kwargs]
         measure = "psl"
-        threads = 16
+        threads = 1
         container = "io4hpda"
 [global_config.environment]
     class = "OphidiaEnv"

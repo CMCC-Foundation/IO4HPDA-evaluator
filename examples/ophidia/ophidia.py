@@ -439,16 +439,28 @@ class OphidiaVorticity(OphidiaTask):
         t1_psl = exp.newTask(name="Get PSL",
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
+        t1_psl_list = exp.newTask(name="Get PSL file list",
+                    operator="oph_set",
+                    arguments={"key": self.query[6] "_filelist"},
+                    dependencies={t1_psl:'value'})
 
         self.query[6] = self.measures[1]
         t1_u = exp.newTask(name="Get U",
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
+        t1_u_list = exp.newTask(name="Get U file list",
+                    operator="oph_set",
+                    arguments={"key": self.query[6] "_filelist"},
+                    dependencies={t1_u:'value'})
 
         self.query[6] = self.measures[2]
         t1_v = exp.newTask(name="Get V",
                     operator="oph_generic",
                     arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
+        t1_v_list = exp.newTask(name="Get V file list",
+                    operator="oph_set",
+                    arguments={"key": self.query[6] "_filelist"},
+                    dependencies={t1_v:'value'})
             
         t2 = exp.newTask(name="Import latitude",
                     operator="oph_importnc2",
@@ -472,14 +484,12 @@ class OphidiaVorticity(OphidiaTask):
     
         t4 = exp.newTask(name="Iterate on time",
                     operator="oph_for",
-                    arguments={"parallel": "yes", "key": "source"},
-                    dependencies={t1_psl:'input'})
+                    arguments={"parallel": "yes", "key": "source", "input": "@{" + self.measures[0] + "_filelist}"},
+                    dependencies={t1_psl_list:''})
         
-        with open(self.output_file + "." + self.measures[0], "r") as file:
-            psl_files = file.read().rstrip().replace("\n", "|")
         tp1 = exp.newTask(name="Import PSL",
                     operator="oph_importnc2",
-                    arguments={"imp_dim": "lat", "measure": self.measures[0], "input": psl_files, "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lat", "measure": self.measures[0], "input": "@{" + self.measures[0] + "_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
     
         tp2 = exp.newTask(name="Rename measure",
@@ -497,11 +507,10 @@ class OphidiaVorticity(OphidiaTask):
                     arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_psl_@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
                     dependencies={tp3:'input'})
 
-        with open(self.output_file + "." + self.measures[1], "r") as file:
-            u_files = file.read().rstrip().replace("\n", "|")
         tu1 = exp.newTask(name="Import U",
                     operator="oph_importnc2",
-                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": u_files, "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    #arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{source_path}/" + self.measures[1] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{" + self.measures[1] + "_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
     
         tu1b = exp.newTask(name="Put radius factor",
@@ -523,12 +532,11 @@ class OphidiaVorticity(OphidiaTask):
                     operator="oph_permute",
                     arguments={"dim_pos": "2,1"},
                     dependencies={tu3:'cube'})
-    
-        with open(self.output_file + "." + self.measures[2], "r") as file:
-            v_files = file.read().rstrip().replace("\n", "|")
+
         tv1 = exp.newTask(name="Import V",
                     operator="oph_importnc2",
-                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": v_files, "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{source_path}/" + self.measures[2] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{" + self.measures[2] + "_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
     
         tv2 = exp.newTask(name="Evaluate dv/dlon",
