@@ -427,29 +427,28 @@ class OphidiaVorticity(OphidiaTask):
                     author="CMCC",
                     abstract="This workflow evaluate the wind vorticity dv/dlon - du/dlat given the wind components u and v using PyOphidia",
                     exec_mode="sync",
-                    host_partition=partition,
                     nthreads=str(self.threads),
                     ncores=str(self.cores),
                     on_exit="oph_fastdelete")
 
         t1_lat = exp.newTask(name="Get latitude",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "output": "lat_" + self.output_file, "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "output": self.output_file + ".lat", "extract": "yes"})
 
         self.query[6] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + "_" + self.output_file, "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
 
         self.query[6] = self.measures[1]
         t1_u = exp.newTask(name="Get U",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + "_" + self.output_file, "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
 
         self.query[6] = self.measures[2]
         t1_v = exp.newTask(name="Get V",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.query[6] + "_" + self.output_file, "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
             
         t2 = exp.newTask(name="Import latitude",
                     operator="oph_importnc2",
@@ -476,7 +475,7 @@ class OphidiaVorticity(OphidiaTask):
                     arguments={"parallel": "yes", "key": "source"},
                     dependencies={t1_psl:'input'})
         
-        with open(self.measures[0] + "_" + self.output_file, "r") as file:
+        with open(self.output_file + "." + self.measures[0], "r") as file:
             psl_files = file.read().rstrip().replace("\n", "|")
         tp1 = exp.newTask(name="Import PSL",
                     operator="oph_importnc2",
@@ -498,7 +497,7 @@ class OphidiaVorticity(OphidiaTask):
                     arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_psl_@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
                     dependencies={tp3:'input'})
 
-        with open(self.measures[1] + "_" + self.output_file, "r") as file:
+        with open(self.output_file + "." + self.measures[1], "r") as file:
             u_files = file.read().rstrip().replace("\n", "|")
         tu1 = exp.newTask(name="Import U",
                     operator="oph_importnc2",
@@ -525,7 +524,7 @@ class OphidiaVorticity(OphidiaTask):
                     arguments={"dim_pos": "2,1"},
                     dependencies={tu3:'cube'})
     
-        with open(self.measures[2] + "_" + self.output_file, "r") as file:
+        with open(self.output_file + "." + self.measures[2], "r") as file:
             v_files = file.read().rstrip().replace("\n", "|")
         tv1 = exp.newTask(name="Import V",
                     operator="oph_importnc2",
