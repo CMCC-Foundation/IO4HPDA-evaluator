@@ -1,13 +1,11 @@
 #!/usr/bin/env python
 
-# Exammple: ~/python/3.10.9/bin/python FDO_workflow.py "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae" "cmip6" "nc" "CMCC" "CMCC-ESM2" "ssp245" "tasmin" "day" /data/fdo /data/fdo/filelist.txt 1 show
+# Exammple: ~/python/3.10.9/bin/python FDO_workflow.py "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae" "cmip6" "nc" "CMCC" "CMCC-ESM2" "ssp245" "tasmin" "day" 0 /data/fdo /data/fdo/filelist.txt show
 
 import sys
 if len(sys.argv) < 11:
     print("Missed arguments (" + str(len(sys.argv)) + " given)")
     sys.exit(1)
-
-max_items = 0
 
 catalog = sys.argv[1]
 collection = sys.argv[2]
@@ -17,10 +15,9 @@ model = sys.argv[5]
 experiment = sys.argv[6]
 variable = sys.argv[7]
 frequency = sys.argv[8]
-output_path = sys.argv[9]
-output_file = sys.argv[10]
-if len(sys.argv) > 11:
-    max_items = int(sys.argv[11])
+max_items = int(sys.argv[9])
+output_path = sys.argv[10]
+output_file = sys.argv[11]
 show = len(sys.argv) > 12
 
 import FDO
