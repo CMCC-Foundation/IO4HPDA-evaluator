@@ -375,7 +375,7 @@ class OphidiaVorticity(OphidiaTask):
         self.output_path = output_path
         self.output_file = output_file
         self.output_variable1 = "msl"
-        self.output_variable2 = "vo_850"
+        self.output_variable2 = "vo_10m" # "vo_850hPa"
         self.lat_range = "0:70"
         self.lon_range = "100:320"
         self.plev_name = "plev"
@@ -438,7 +438,8 @@ class OphidiaVorticity(OphidiaTask):
         self.query[6] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"},
+                    dependencies={t1_lat:''})
         t1_psl_list = exp.newTask(name="Get PSL file list",
                     operator="oph_set",
                     arguments={"key": "psl_filelist"},
@@ -499,17 +500,17 @@ class OphidiaVorticity(OphidiaTask):
     
         tp3 = exp.newTask(name="Export PSL",
                     operator="oph_exportnc2",
-                    arguments={"output": self.output_path + "/psl_@{source_file+3}"},
+                    arguments={"output": self.output_path + "/psl@{source_file+3}"},
                     dependencies={tp2:'cube'})
     
         tp4 = exp.newTask(name="Regrid PSL",
                     operator="oph_generic",
-                    arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_psl_@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
+                    arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_psl@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
                     dependencies={tp3:'input'})
 
         tu1 = exp.newTask(name="Import U",
                     operator="oph_importnc2",
-                    #arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{source_path}/" + self.measures[1] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    #arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
     
@@ -535,7 +536,7 @@ class OphidiaVorticity(OphidiaTask):
 
         tv1 = exp.newTask(name="Import V",
                     operator="oph_importnc2",
-                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{source_path}/" + self.measures[2] + "_@{source_file+3}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
     
@@ -556,12 +557,12 @@ class OphidiaVorticity(OphidiaTask):
     
         t5 = exp.newTask(name="Evaluate vorticity",
                     operator="oph_intercube", 
-                    arguments={ "measure": output_variable2 },
+                    arguments={ "measure": self.output_variable2 },
                     dependencies={tv4:'cube', tu4:'cube2'})
     
         t6 = exp.newTask(name="Delete metadata",
                     operator="oph_metadata", 
-                    arguments={ "mode": "delete", "variable": output_variable2, "metadata_key": "comment" },
+                    arguments={ "mode": "delete", "variable": self.output_variable2, "metadata_key": "comment" },
                     on_error="skip",
                     dependencies={t5:'cube'})
     
@@ -572,17 +573,17 @@ class OphidiaVorticity(OphidiaTask):
     
         t8 = exp.newTask(name="Export VO",
                     operator="oph_exportnc2",
-                    arguments={"output": self.output_path + "/vo_@{source_file+3}"},
+                    arguments={"output": self.output_path + "/vo@{source_file+3}"},
                     dependencies={t7:'cube'})
     
         t9 = exp.newTask(name="Regrid VO",
                     operator="oph_generic",
-                    arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_vo_@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
+                    arguments={"command": self.regrid_script, "output": self.output_path + "/regridded_vo@{source_file+3}", "args": self.lat_range + " " + self.lon_range + " " + self.new_grid},
                     dependencies={t8:'input'})
     
         t10 = exp.newTask(name="Merge outputs",
                     operator="oph_generic",
-                    arguments={"command": self.merge_script, "output": self.output_path + "/both_@{source_file+3}", "args": self.output_variable1},
+                    arguments={"command": self.merge_script, "output": self.output_path + "/both@{source_file+3}", "args": self.output_variable1},
                     dependencies={tp4:'input', t9:'input'})
         
         t19 = exp.newTask(name="End iteration",

@@ -8,7 +8,7 @@
     class = "OphidiaEnv"
     name = "Ophidia Environment"
     [global_config.environment.kwargs]
-        threads = 16
+        threads = 1
         container = "io4hpda"
 [global_config.dataset]
     shape = [2400, 680, 535]
