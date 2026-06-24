@@ -1,8 +1,13 @@
 from abc import ABC, abstractmethod
 
 from .task import IO4HPDATask
+from .registry import register
 
 class IO4HPDAEnvironment(ABC):
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        register(cls)
 
     def __init__(self, task: IO4HPDATask, name: str = 'Environment'):
         self.task = task

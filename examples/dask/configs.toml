@@ -1,6 +1,6 @@
 [global_config]
 [global_config.dataset]
-    path = 'test_data_generate.zarr'
+    path = 'experiment/test_data_generate.zarr'
     shape = [2400, 680, 535]
     chunk_layout = "547, 136, 107"
     chunk_size = "304MB"
@@ -58,7 +58,7 @@
         nodes = 1
         local_directory = './dask_temp'
 [configs.dataset]
-    path = 'test_data_generate.nc'
+    path = 'experiment/test_data_generate.nc'
     format = "NetCDF v4"
     [configs.dataset.loader]
         class = "DaskDataGenerator"
@@ -79,7 +79,7 @@
         nodes = 1
         local_directory = './dask_temp'
 [configs.dataset]
-    path = 'test_data_generate.nc'
+    path = 'experiment/test_data_generate.nc'
     format = "NetCDF v4"
     [configs.dataset.loader]
         class = "DaskDataLoader"

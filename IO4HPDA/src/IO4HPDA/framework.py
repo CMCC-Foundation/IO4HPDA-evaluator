@@ -4,6 +4,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 from .environment import IO4HPDAEnvironment
+from .registry import get_class
 import copy
 
 def deep_update(base, override):
@@ -24,7 +25,6 @@ class IO4HPDAFramework:
 
     @staticmethod
     def _get_task_from_config(config, **kwargs):
-        import IO4HPDA
         args = {}
         dataloader = None
         task = None
@@ -38,10 +38,10 @@ class IO4HPDAFramework:
             dataloader_kwargs = config['dataset']
             dataloader_kwargs.update(config['dataset']['loader'])
             dataloader_kwargs.pop('loader', None)
-            dataloader = eval(dataloader_type, vars(IO4HPDA))(**dataloader_kwargs)
+            dataloader = get_class(dataloader_type)(**dataloader_kwargs)
         if config != {} and config['task']:
             task_type = config['task']['class']
-            operation = eval(task_type, vars(IO4HPDA))
+            operation = get_class(task_type)
             task_name = config['task']['name']
             task_kwargs = kwargs
             if 'kwargs' in config['task']:
@@ -51,7 +51,7 @@ class IO4HPDAFramework:
             raise ValueError("No operation set")
         if config != {} and config['environment']:
             library_type = config['environment']['class']
-            library = eval(library_type, vars(IO4HPDA))
+            library = get_class(library_type)
             env_name = config['environment']['name']
             env_kwargs = kwargs
             if 'kwargs' in config['environment']:
