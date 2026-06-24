@@ -9,7 +9,7 @@ class ESiWACEFramework(IO4HPDAFramework):
     def __init__(self, tasks: list[IO4HPDAEnvironment], name='ESiWACEFramework'):
         super().__init__(tasks, name)
 
-    def json_to_performance_csv(self, input_path, output_filename="results.csv"):
+    def json_to_performance_csv(self, input_path, output_filename="experiment/results.csv"):
         with open(input_path, 'r') as f:
             data = json.load(f)
 
