@@ -289,14 +289,14 @@ class OphidiaImportAndReduce(OphidiaTask):
         super().setup(client)
 
 class OphidiaGetAndProcess(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "cmip6", "nc", "CMCC", "CMCC-ESM2", "ssp245", "tasmin", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = "tasmin", command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.measure = measure
         self.command = command
-        self.query = query
+        self.query = [catalog, collection, filetype, institution, model, experiment, measure, frequency]
         self.output_path = output_path
         self.output_file = output_file
         self.operator = operator
@@ -365,13 +365,15 @@ class OphidiaGetAndProcess(OphidiaTask):
         super().setup(client)
 
 class OphidiaVorticity(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, command: str = "/data/FDO_workflow.py", query: list = ["21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", "cmip6", "nc", "CMCC", "CMCC-ESM2", "ssp245", "psl", "day"], output_path: str = "/data", output_file: str = "/data/filelist.txt", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", regrid_script = "regrid.sh", merge_script = "merge.sh", output_path: str = "/data", output_file: str = "/data/filelist.txt", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.command = command
-        self.query = query
+        self.query = [catalog, collection, filetype, institution, model, experiment, "psl", frequency]
+        self.regrid_script = regrid_script
+        self.merge_script = merge_script
         self.output_path = output_path
         self.output_file = output_file
         self.output_variable1 = "msl"
@@ -380,8 +382,6 @@ class OphidiaVorticity(OphidiaTask):
         self.lon_range = "100:320"
         self.plev_name = "plev"
         self.plev_type = "float"
-        self.regrid_script = "/users_home/cmcc/cp25219/devel/IO4HPDA-evaluator/examples/ophidia/regrid.sh"
-        self.merge_script = "/users_home/cmcc/cp25219/devel/IO4HPDA-evaluator/examples/ophidia/merge.sh"
         self.new_grid = "r880x280"
         self.eq_radius = "6378137" # m
         self.pol_radius = "6356752" # m
@@ -416,6 +416,10 @@ class OphidiaVorticity(OphidiaTask):
             self.query[6] = config['variable']
         if config != {} and config['frequency']:
             self.query[7] = config['frequency']
+        if config != {} and config['regrid_script']:
+            self.regrid_script = config['regrid_script']
+        if config != {} and config['merge_script']:
+            self.merge_script = config['merge_script']
         if config != {} and config['output_path']:
             self.output_path = config['output_path']
         if config != {} and config['output_file']:

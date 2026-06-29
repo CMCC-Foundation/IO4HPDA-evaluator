@@ -30,7 +30,9 @@
         model = "CMCC-ESM2"
         experiment = "ssp245"
         frequency = "day"
-        command = "/users_home/cmcc/cp25219/devel/IO4HPDA-evaluator/examples/ophidia/FDO_workflow.py"
-        output_path = "/data/cmcc/cp25219/fdo"
-        output_file = "/data/cmcc/cp25219/fdo/filelist.txt"
+        command = "FDO_workflow.py"
+        regrid_script = "regrid.sh"
+        merge_script = "merge.sh"
+        output_path = "/data"
+        output_file = "/data/filelist.txt"
 
