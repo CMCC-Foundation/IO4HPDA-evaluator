@@ -47,6 +47,11 @@ if max_items > 0 and len(filelist) > max_items:
 
 if show:
     print("\n".join(str(p) for p in filelist) + "\n")
+elif filetype == "zarr":
+    tmp = []
+    for p in filelist:
+        tmp.append("file://" + str(p) + "#mode=zarr")
+    filelist = tmp
 
 with open(output_file, "w") as f:
     f.write("\n".join(str(p) for p in filelist) + "\n")
