@@ -520,10 +520,15 @@ class OphidiaVorticity(OphidiaTask):
 
         else:
 
+            t4 = exp.newTask(name="Set source",
+                    operator="oph_set",
+                    arguments={"key": "source", "value": "@{psl_filelist_1}"},
+                    dependencies={t1_psl_list:''})
+
             tp1 = exp.newTask(name="Import PSL",
                     operator="oph_importncs",
                     arguments={"imp_dim": "lat", "measure": self.measures[0], "input": "@{psl_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
-                    dependencies={t1_psl_list:''})
+                    dependencies={t4:''})
     
         tp2 = exp.newTask(name="Rename measure",
                     operator="oph_apply",
