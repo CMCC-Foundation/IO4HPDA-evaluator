@@ -382,7 +382,7 @@ class OphidiaVorticity(OphidiaTask):
         self.lon_range = "100:320"
         self.plev_name = "plev"
         self.plev_type = "float"
-        self.new_grid = "r880x280"
+        self.new_grid = "r220x70"
         self.eq_radius = "6378137" # m
         self.pol_radius = "6356752" # m
         self.measures = ["psl", "uas", "vas"]
