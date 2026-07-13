@@ -316,26 +316,28 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.container = config['container']
         self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
         self.task.setup(self.client)
-        n1 = "s" if self.threads > 1 else ""
-        print(f"[+] Starting {self.threads} I/O server{n1}")
-        self.client.cluster(host_partition=self.partition, ndbms=self.threads)
-        rthreads = 0
-        while rthreads < self.threads:
-            n0 = "no" if rthreads == 0 else str(rthreads)
-            n1 = "s" if rthreads > 1 else ""
-            n2 = "are" if rthreads > 1 else "is"
-            print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
-            time.sleep(5)
-            rthreads = self.client.get_cluster_size()
-        print(f"[+] All the I/O servers are running")
+        if self.threads > 0:
+            n1 = "s" if self.threads > 1 else ""
+            print(f"[+] Starting {self.threads} I/O server{n1}")
+            self.client.cluster(host_partition=self.partition, ndbms=self.threads)
+            rthreads = 0
+            while rthreads < self.threads:
+                n0 = "no" if rthreads == 0 else str(rthreads)
+                n1 = "s" if rthreads > 1 else ""
+                n2 = "are" if rthreads > 1 else "is"
+                print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
+                time.sleep(5)
+                rthreads = self.client.get_cluster_size()
+            print(f"[+] All the I/O servers are running")
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|rlat|rlon;hierarchy=oph_time|oph_base|oph_base;")
 
     def teardown(self):
         if self.container:
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
-        self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
-        print(f"[+] All the I/O servers are stopped")
+        if self.threads > 0:
+            self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
+            print(f"[+] All the I/O servers have been stopped")
 
     def get_info(self):
         try:
