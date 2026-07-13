@@ -16,7 +16,7 @@ class OphidiaDataLoader(IO4HPDADataLoader):
         pass
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, build_provenance: bool = False):
         super().__init__(name, dataloader)
         if dataloader:
             self.input_data = dataloader.path
@@ -24,6 +24,7 @@ class OphidiaTask(IO4HPDATask):
             self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
+        self.build_provenance = build_provenance
         self.workflow = None
 
     def setup(self, client: Client):
@@ -36,7 +37,10 @@ class OphidiaTask(IO4HPDATask):
         self.workflow = Workflow(self.experiment)
 
     def run(self):
-        self.workflow.submit(exec_mode="sync")
+        self.workflow.submit(exec_mode = "sync")
+        if self.build_provenance:
+            self.workflow.monitor(iterative = False, display = False)
+            self.workflow.build_provenance(self.name, output_format = "json", display = False)
 
 class OphidiaTropicalNights(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
