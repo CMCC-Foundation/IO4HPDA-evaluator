@@ -351,7 +351,7 @@ class OphidiaGetAndProcess(OphidiaTask):
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data",
                 operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": self.query[7][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -456,12 +456,12 @@ class OphidiaVorticity(OphidiaTask):
 
         t1_lat = exp.newTask(name="Get latitude",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "output": self.output_file + ".lat", "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + ".lat", "extract": "yes"})
 
         self.query[6] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"},
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + "." + self.query[6], "extract": "yes"},
                     dependencies={t1_lat:''})
         t1_psl_list = exp.newTask(name="Get PSL file list",
                     operator="oph_set",
@@ -471,7 +471,7 @@ class OphidiaVorticity(OphidiaTask):
         self.query[6] = self.measures[1]
         t1_u = exp.newTask(name="Get U",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + "." + self.query[6], "extract": "yes"})
         t1_u_list = exp.newTask(name="Get U file list",
                     operator="oph_set",
                     arguments={"key": "u_filelist"},
@@ -480,7 +480,7 @@ class OphidiaVorticity(OphidiaTask):
         self.query[6] = self.measures[2]
         t1_v = exp.newTask(name="Get V",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "output": self.output_file + "." + self.query[6], "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + "." + self.query[6], "extract": "yes"})
         t1_v_list = exp.newTask(name="Get V file list",
                     operator="oph_set",
                     arguments={"key": "v_filelist"},
