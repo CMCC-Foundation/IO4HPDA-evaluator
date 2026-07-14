@@ -20,7 +20,7 @@ catalog = sys.argv[10]
 output_file = sys.argv[11]
 show = len(sys.argv) > 12
 
-if catalog.startswith("pid:") in catalog:
+if catalog.startswith("pid:"):
     catalog = catalog[4:]
 
 import FDO
