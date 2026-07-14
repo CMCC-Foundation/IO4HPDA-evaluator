@@ -296,8 +296,9 @@ class OphidiaGetAndProcess(OphidiaTask):
         self.container = container
         self.measure = measure
         self.command = command
-        self.query = [catalog, collection, filetype, institution, model, experiment, measure, frequency]
+        self.query = [collection, filetype, institution, model, experiment, measure, frequency]
         self.output_path = output_path
+        self.catalog = catalog
         self.output_file = output_file
         self.operator = operator
         self.concept_level = concept_level
@@ -314,26 +315,26 @@ class OphidiaGetAndProcess(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
-            self.query[6] = config['measure']
+            self.query[5] = config['measure']
         if config != {} and config['command']:
             self.command = config['command']
         if config != {} and config['catalog']:
-            self.query[0] = config['catalog']
+            self.catalog = config['catalog']
         if config != {} and config['collection']:
-            self.query[1] = config['collection']
+            self.query[0] = config['collection']
         if config != {} and config['filetype']:
-            self.query[2] = config['filetype']
+            self.query[1] = config['filetype']
         if config != {} and config['institution']:
-            self.query[3] = config['institution']
+            self.query[2] = config['institution']
         if config != {} and config['model']:
-            self.query[4] = config['model']
+            self.query[3] = config['model']
         if config != {} and config['experiment']:
-            self.query[5] = config['experiment']
+            self.query[4] = config['experiment']
         if config != {} and config['variable']:
             self.measure = config['variable']
-            self.query[6] = config['variable']
+            self.query[5] = config['variable']
         if config != {} and config['frequency']:
-            self.query[7] = config['frequency']
+            self.query[6] = config['frequency']
         if config != {} and config['output_path']:
             self.output_path = config['output_path']
         if config != {} and config['output_file']:
@@ -351,10 +352,10 @@ class OphidiaGetAndProcess(OphidiaTask):
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data",
                 operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file, "extract": "yes", "description": "Get data"})
+                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
-                arguments={"imp_dim": "time", "imp_concept_level": self.query[7][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
+                arguments={"imp_dim": "time", "imp_concept_level": self.query[6][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
                 dependencies={tg:'input'})
         te = exp.newTask(name="Reduce data",
                 operator="oph_reduce2",
@@ -371,10 +372,11 @@ class OphidiaVorticity(OphidiaTask):
         self.frags = frags
         self.container = container
         self.command = command
-        self.query = [catalog, collection, filetype, institution, model, experiment, "psl", frequency]
+        self.query = [collection, filetype, institution, model, experiment, "psl", frequency]
         self.regrid_script = regrid_script
         self.merge_script = merge_script
         self.output_path = output_path
+        self.catalog = catalog
         self.output_file = output_file
         self.output_variable1 = "msl"
         self.output_variable2 = "vo_10m" # "vo_850hPa"
@@ -400,21 +402,21 @@ class OphidiaVorticity(OphidiaTask):
         if config != {} and config['command']:
             self.command = config['command']
         if config != {} and config['catalog']:
-            self.query[0] = config['catalog']
+            self.catalog = config['catalog']
         if config != {} and config['collection']:
-            self.query[1] = config['collection']
+            self.query[0] = config['collection']
         if config != {} and config['filetype']:
-            self.query[2] = config['filetype']
+            self.query[1] = config['filetype']
         if config != {} and config['institution']:
-            self.query[3] = config['institution']
+            self.query[2] = config['institution']
         if config != {} and config['model']:
-            self.query[4] = config['model']
+            self.query[3] = config['model']
         if config != {} and config['experiment']:
-            self.query[5] = config['experiment']
+            self.query[4] = config['experiment']
         if config != {} and config['variable']:
-            self.query[6] = config['variable']
+            self.query[5] = config['variable']
         if config != {} and config['frequency']:
-            self.query[7] = config['frequency']
+            self.query[6] = config['frequency']
         if config != {} and config['regrid_script']:
             self.regrid_script = config['regrid_script']
         if config != {} and config['merge_script']:
@@ -427,21 +429,21 @@ class OphidiaVorticity(OphidiaTask):
             self.measures = config['measures']
 
         import FDO
-        fdo = FDO.FDO(self.query[0])
-        query = {"collection": self.query[1],
-                 "filetype": self.query[2],
-                 "query": {"cmip6:institution_id": {"eq": self.query[3]},
-                           "cmip6:source_id": {"eq": self.query[4]},
-                           "cmip6:experiment_id": {"eq": self.query[5]},
-                           "cmip6:frequency": {"eq": self.query[7]},
+        fdo = FDO.FDO(self.catalog)
+        query = {"collection": self.query[0],
+                 "filetype": self.query[1],
+                 "query": {"cmip6:institution_id": {"eq": self.query[2]},
+                           "cmip6:source_id": {"eq": self.query[3]},
+                           "cmip6:experiment_id": {"eq": self.query[4]},
+                           "cmip6:frequency": {"eq": self.query[6]},
                            "cmip6:variable_id": {"eq": self.measures[0]}}}
         psl_filelist = fdo.showcollectiondata(query)
-        query = {"collection": self.query[1],
-                 "filetype": self.query[2],
-                 "query": {"cmip6:institution_id": {"eq": self.query[3]},
-                           "cmip6:source_id": {"eq": self.query[4]},
-                           "cmip6:experiment_id": {"eq": self.query[5]},
-                           "cmip6:frequency": {"eq": self.query[7]},
+        query = {"collection": self.query[0],
+                 "filetype": self.query[1],
+                 "query": {"cmip6:institution_id": {"eq": self.query[2]},
+                           "cmip6:source_id": {"eq": self.query[3]},
+                           "cmip6:experiment_id": {"eq": self.query[4]},
+                           "cmip6:frequency": {"eq": self.query[6]},
                            "cmip6:variable_id": {"eq": self.measures[1]}}}
         u_filelist = fdo.showcollectiondata(query)
         struct_is_equal = len(psl_filelist) == len(u_filelist)
@@ -456,31 +458,31 @@ class OphidiaVorticity(OphidiaTask):
 
         t1_lat = exp.newTask(name="Get latitude",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + ".lat", "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + ".lat", "extract": "yes"})
 
-        self.query[6] = self.measures[0]
+        self.query[5] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + "." + self.query[6], "extract": "yes"},
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"},
                     dependencies={t1_lat:''})
         t1_psl_list = exp.newTask(name="Get PSL file list",
                     operator="oph_set",
                     arguments={"key": "psl_filelist"},
                     dependencies={t1_psl:'value'})
 
-        self.query[6] = self.measures[1]
+        self.query[5] = self.measures[1]
         t1_u = exp.newTask(name="Get U",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + "." + self.query[6], "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
         t1_u_list = exp.newTask(name="Get U file list",
                     operator="oph_set",
                     arguments={"key": "u_filelist"},
                     dependencies={t1_u:'value'})
 
-        self.query[6] = self.measures[2]
+        self.query[5] = self.measures[2]
         t1_v = exp.newTask(name="Get V",
                     operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.query[0], "output": self.output_file + "." + self.query[6], "extract": "yes"})
+                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
         t1_v_list = exp.newTask(name="Get V file list",
                     operator="oph_set",
                     arguments={"key": "v_filelist"},
