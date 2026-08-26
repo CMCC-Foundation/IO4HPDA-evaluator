@@ -40,6 +40,8 @@
 [configs.task]
     class = "OphidiaAnomaliesFDO"
     name = "Ophidia Anomalies using FDO"
+    [configs.task.kwargs]
+        past_data = "historical"
 
 [[configs]]
 [configs.task]
