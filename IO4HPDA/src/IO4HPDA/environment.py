@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-
 from .task import IO4HPDATask
 from .registry import register
 

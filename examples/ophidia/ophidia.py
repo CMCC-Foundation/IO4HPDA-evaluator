@@ -16,7 +16,7 @@ class OphidiaDataLoader(IO4HPDADataLoader):
         pass
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, build_provenance: bool = False):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, build_provenance: bool = False, **kwargs):
         super().__init__(name, dataloader)
         if dataloader:
             self.input_data = dataloader.path
@@ -27,7 +27,9 @@ class OphidiaTask(IO4HPDATask):
         self.build_provenance = build_provenance
         self.workflow = None
 
-    def setup(self, client: Client):
+    def setup(self, client: Client, **config):
+        if config != {} and config['build_provenance']:
+            self.build_provenance = config['build_provenance']
         for i, task in enumerate(self.input_tasks):
             for j, s in enumerate(task.arguments):
                 if s.startswith("input="):
@@ -50,7 +52,7 @@ class OphidiaTropicalNights(OphidiaTask):
         self.container = container
         self.measure = measure
         self.temp_ref = temp_ref # 25 °C
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -89,7 +91,7 @@ class OphidiaTropicalNights(OphidiaTask):
                 dependencies={tn:'cube'})
         self.experiment = exp
         self.input_tasks = [ti]
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaTropicalNightsFDO(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", temp_ref: int = 25, **kwargs):
@@ -106,7 +108,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         self.output_file = output_file
 
         self.temp_ref = temp_ref # 25 °C
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -174,7 +176,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 dependencies={tn:'cube'})
         self.experiment = exp
         self.input_tasks = []
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaMinMaxScaler(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
@@ -183,7 +185,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -228,7 +230,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
                 dependencies={tn:'cube', td:'cube2'})
         self.experiment = exp
         self.input_tasks = [ti]
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaMinMaxScalerFDO(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", **kwargs):
@@ -244,7 +246,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
         self.output_path = output_path
         self.output_file = output_file
 
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -318,7 +320,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 dependencies={tn:'cube', td:'cube2'})
         self.experiment = exp
         self.input_tasks = []
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaAnomalies(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
@@ -327,7 +329,7 @@ class OphidiaAnomalies(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -387,7 +389,7 @@ class OphidiaAnomalies(OphidiaTask):
                 dependencies={top2:'cube', tca:'cube2'})
         self.experiment = exp
         self.input_tasks = [tp1, top1]
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaAnomaliesFDO(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", past_data: str = "historical", **kwargs):
@@ -404,7 +406,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
         self.output_file = output_file
 
         self.past_data = past_data
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -501,7 +503,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={top2:'cube', tca:'cube2'})
         self.experiment = exp
         self.input_tasks = []
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaImport(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
@@ -510,7 +512,7 @@ class OphidiaImport(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -535,7 +537,7 @@ class OphidiaImport(OphidiaTask):
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"})
         self.experiment = exp
         self.input_tasks = [ti]
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaImportAndReduce(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, operator: str = "avg", concept_level: str = "A", **kwargs):
@@ -546,7 +548,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         self.measure = measure
         self.operator = operator
         self.concept_level = concept_level
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -579,7 +581,7 @@ class OphidiaImportAndReduce(OphidiaTask):
                 dependencies={ti:'cube'})
         self.experiment = exp
         self.input_tasks = [ti]
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaImportAndReduceFDO(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = "tasmin", command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
@@ -597,7 +599,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
 
         self.operator = operator
         self.concept_level = concept_level
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -660,7 +662,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
                 dependencies={ti:'cube'})
         self.experiment = exp
         self.input_tasks = []
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaVorticityFDO(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", regrid_script = "regrid.sh", merge_script = "merge.sh", **kwargs):
@@ -687,7 +689,7 @@ class OphidiaVorticityFDO(OphidiaTask):
         self.eq_radius = "6378137" # m
         self.pol_radius = "6356752" # m
         self.measures = ["psl", "uas", "vas"]
-        super().__init__(name, dataloader, input_data, None, None)
+        super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
         if config != {} and config['cores']:
@@ -955,7 +957,7 @@ class OphidiaVorticityFDO(OphidiaTask):
     
         self.experiment = exp
         self.input_tasks = []
-        super().setup(client)
+        super().setup(client, **config)
 
 class OphidiaEnv(IO4HPDAEnvironment):
     def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
@@ -980,7 +982,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
         if config != {} and config['container']:
             self.container = config['container']
         self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
-        self.task.setup(self.client)
+        self.task.setup(self.client, **config)
         if self.threads > 0:
             n1 = "s" if self.threads > 1 else ""
             print(f"[+] Starting {self.threads} I/O server{n1}")
