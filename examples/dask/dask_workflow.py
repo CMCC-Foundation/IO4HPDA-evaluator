@@ -1,5 +1,4 @@
-# Importing dask_extensions registers the Dask classes with IO4HPDA
-from dask_extensions import ESiWACEFramework
+from dask_extensions.dask_framework import ESiWACEFramework
 
 framework = ESiWACEFramework(name='ESiWACE3', tasks=[])
 
