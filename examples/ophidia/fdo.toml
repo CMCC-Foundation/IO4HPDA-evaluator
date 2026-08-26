@@ -1,0 +1,50 @@
+[global_config]
+[global_config.task]
+    [global_config.task.kwargs]
+        measure = "tasmin"
+        threads = 16
+        container = "io4hpda"
+        catalog = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae"
+        collection = "cmip6"
+        filetype = "nc"
+        institution = "CMCC"
+        model = "CMCC-ESM2"
+        experiment = "ssp245"
+        variable = "tasmin"
+        frequency = "day"
+[global_config.environment]
+    class = "OphidiaEnv"
+    name = "Ophidia Environment"
+    [global_config.environment.kwargs]
+        threads = 16
+        container = "io4hpda"
+[global_config.dataset]
+    shape = [2400, 680, 535]
+    chunk_layout = "5478, 136, 107"
+    chunk_size = "304MB"
+    chunk_number = "400"
+    format = "Zarr v2"
+    dtype = "np.float32"
+
+[[configs]]
+[configs.task]
+    class = "OphidiaTropicalNightsFDO"
+    name = "Ophidia Tropical Nights using FDO"
+
+[[configs]]
+[configs.task]
+    class = "OphidiaMinMaxScalerFDO"
+    name = "Ophidia MinMax Scaler using FDO"
+
+[[configs]]
+[configs.task]
+    class = "OphidiaAnomaliesFDO"
+    name = "Ophidia Anomalies using FDO"
+
+[[configs]]
+[configs.task]
+    class = "OphidiaImportAndReduceFDO"
+    name = "Ophidia Import and Reduce using FDO"
+    [configs.task.kwargs]
+        concept_level = "M"
+
