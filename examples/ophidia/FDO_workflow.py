@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 
-# Exammple: ~/python/3.10.9/bin/python FDO_workflow.py "cmip6" "nc" "CMCC" "CMCC-ESM2" "ssp245" "tasmin" "day" 0 /data/fdo "pid:21.T14995/bc915619-6220-4c01-aa64-0047c1026bae" /data/fdo/filelist.txt show
+# Example: ~/python/3.10.9/bin/python FDO_workflow.py "cmip6" "nc" "CMCC" "CMCC-ESM2" "ssp245" "tasmin" "day" 0 /data/fdo "pid:21.T14995/bc915619-6220-4c01-aa64-0047c1026bae" /data/fdo/filelist.txt show
 
 import sys
 if len(sys.argv) < 11:

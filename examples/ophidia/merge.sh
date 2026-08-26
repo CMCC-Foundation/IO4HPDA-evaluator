@@ -10,6 +10,8 @@ OutputFile=${4}
 rm -f $OutputFile
 rm -f $OutputFile.tmp
 
+module load <NCO_MODULE>
+
 OUT=0
 ncdump -v $Variable $FirstFile > /dev/null 2>&1 || OUT=$?
 if [ $OUT -eq 0 ]; then

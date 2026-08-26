@@ -20,7 +20,7 @@
 
 [[configs]]
 [configs.task]
-    class = "OphidiaVorticity"
+    class = "OphidiaVorticityFDO"
     name = "Ophidia workflow to evaluate vorticity"
     [configs.task.kwargs]
         catalog = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae"
@@ -30,9 +30,9 @@
         model = "CMCC-ESM2"
         experiment = "ssp245"
         frequency = "day"
-        command = "FDO_workflow.py"
-        regrid_script = "regrid.sh"
-        merge_script = "merge.sh"
+        command = "/path/to/FDO_workflow.py"
+        regrid_script = "/path/to/regrid.sh"
+        merge_script = "/path/to/merge.sh"
         output_path = "/data"
         output_file = "/data/filelist.txt"
 

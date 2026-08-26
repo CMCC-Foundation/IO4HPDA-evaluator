@@ -15,7 +15,7 @@ from IO4HPDA import IO4HPDAFramework
 server = str(sys.argv[1]) if len(sys.argv) > 1 else "127.0.0.1"
 configs = str(sys.argv[2]) if len(sys.argv) > 2 else "vorticity.toml"
 
-# Benchmark
+# Benchmark related to NetCDF v4
 framework = IO4HPDAFramework(name = "NetCDFv4")
 framework.setup_from_configuration(configs, input_data=[], server=server)
 framework.run_task(iterations = 1)
