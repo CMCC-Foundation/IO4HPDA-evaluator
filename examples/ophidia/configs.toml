@@ -20,6 +20,18 @@
 
 [[configs]]
 [configs.task]
+    class = "OphidiaImport"
+    name = "Ophidia Import"
+
+[[configs]]
+[configs.task]
+    class = "OphidiaImportAndReduce"
+    name = "Ophidia Import and Reduce"
+    [configs.task.kwargs]
+        concept_level = "M"
+
+[[configs]]
+[configs.task]
     class = "OphidiaTropicalNights"
     name = "Ophidia Tropical Nights"
 
@@ -32,16 +44,4 @@
 [configs.task]
     class = "OphidiaAnomalies"
     name = "Ophidia Anomalies"
-
-[[configs]]
-[configs.task]
-    class = "OphidiaImport"
-    name = "Ophidia Import"
-
-[[configs]]
-[configs.task]
-    class = "OphidiaImportAndReduce"
-    name = "Ophidia Import and Reduce"
-    [configs.task.kwargs]
-        concept_level = "M"
 

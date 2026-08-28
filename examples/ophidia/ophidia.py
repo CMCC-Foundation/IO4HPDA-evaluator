@@ -155,7 +155,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 on_exit="nop",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
-        tg = exp.newTask(name="Get data",
+        tg = exp.newTask(name="Get data for tropical nights",
                 operator="oph_generic",
                 arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
@@ -291,7 +291,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 on_exit="nop",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
-        tg = exp.newTask(name="Get data",
+        tg = exp.newTask(name="Get data for max-min scaler",
                 operator="oph_generic",
                 arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
         ti = exp.newTask(name="Import data",
@@ -454,9 +454,9 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 on_exit="nop",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
-        topg = exp.newTask(name="Get future data",
+        topg = exp.newTask(name="Get future data for anomalies",
                 operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get future data"})
         top1 = exp.newTask(name="Import future data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Future data"},
@@ -466,9 +466,9 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
         self.query[4] = self.past_data
-        tpg = exp.newTask(name="Get past data",
+        tpg = exp.newTask(name="Get past data for anomalies",
                 operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get past data"})
         tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Past data"},
