@@ -21,7 +21,7 @@ output_file = sys.argv[11]
 show = len(sys.argv) > 12
 
 if catalog.startswith("catalog:"):
-    catalog = catalog[4:]
+    catalog = catalog[8:]
 
 import FDO
 fdo = FDO.FDO(catalog)
