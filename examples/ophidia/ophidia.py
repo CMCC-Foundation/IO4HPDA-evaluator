@@ -156,8 +156,9 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data for tropical nights",
-                operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                type="discovery",
+                operator=self.command,
+                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -292,8 +293,9 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data for max-min scaler",
-                operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                type="discovery",
+                operator=self.command,
+                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -455,8 +457,9 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         topg = exp.newTask(name="Get future data for anomalies",
-                operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get future data"})
+                type="discovery",
+                operator=self.command,
+                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get future data"})
         top1 = exp.newTask(name="Import future data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Future data"},
@@ -467,10 +470,11 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={top1:'cube'})
         self.query[4] = self.past_data
         tpg = exp.newTask(name="Get past data for anomalies",
-                operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get past data"})
+                type="discovery",
+                operator=self.command,
+                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get past data"})
         tp1 = exp.newTask(name="Import past data",
-                operator="oph_importnc2",
+                operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Past data"},
                 dependencies={tpg:'input'})
         tp2 = exp.newTask(name="Reduce past data",
@@ -650,8 +654,9 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data",
-                operator="oph_generic",
-                arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file, "extract": "yes", "description": "Get data"})
+                type="discovery",
+                operator=self.command,
+                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": self.query[6][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -760,13 +765,15 @@ class OphidiaVorticityFDO(OphidiaTask):
                     on_exit="oph_fastdelete")
 
         t1_lat = exp.newTask(name="Get latitude",
-                    operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 1 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + ".lat", "extract": "yes"})
+                    type="discovery",
+                    operator=self.command,
+                    arguments={"args": " ".join(self.query) + " 1 " + self.output_path, "input": self.catalog, "output": self.output_file + ".lat", "extract": "yes"})
 
         self.query[5] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
-                    operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"},
+                    type="discovery",
+                    operator=self.command,
+                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"},
                     dependencies={t1_lat:''})
         t1_psl_list = exp.newTask(name="Get PSL file list",
                     operator="oph_set",
@@ -775,8 +782,9 @@ class OphidiaVorticityFDO(OphidiaTask):
 
         self.query[5] = self.measures[1]
         t1_u = exp.newTask(name="Get U",
-                    operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
+                    type="discovery",
+                    operator=self.command,
+                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
         t1_u_list = exp.newTask(name="Get U file list",
                     operator="oph_set",
                     arguments={"key": "u_filelist"},
@@ -784,8 +792,9 @@ class OphidiaVorticityFDO(OphidiaTask):
 
         self.query[5] = self.measures[2]
         t1_v = exp.newTask(name="Get V",
-                    operator="oph_generic",
-                    arguments={"command": self.command, "args": " ".join(self.query) + " 0 " + self.output_path, "input": "pid:" + self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
+                    type="discovery",
+                    operator=self.command,
+                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
         t1_v_list = exp.newTask(name="Get V file list",
                     operator="oph_set",
                     arguments={"key": "v_filelist"},
