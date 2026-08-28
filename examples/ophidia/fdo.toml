@@ -28,6 +28,13 @@
 
 [[configs]]
 [configs.task]
+    class = "OphidiaImportAndReduceFDO"
+    name = "Ophidia Import and Reduce using FDO"
+    [configs.task.kwargs]
+        concept_level = "M"
+
+[[configs]]
+[configs.task]
     class = "OphidiaTropicalNightsFDO"
     name = "Ophidia Tropical Nights using FDO"
 
@@ -42,11 +49,4 @@
     name = "Ophidia Anomalies using FDO"
     [configs.task.kwargs]
         past_data = "historical"
-
-[[configs]]
-[configs.task]
-    class = "OphidiaImportAndReduceFDO"
-    name = "Ophidia Import and Reduce using FDO"
-    [configs.task.kwargs]
-        concept_level = "M"
 
