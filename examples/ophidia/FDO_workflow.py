@@ -1,24 +1,46 @@
 #!/usr/bin/env python
 
-# Example: ~/python/3.10.9/bin/python FDO_workflow.py "cmip6" "nc" "CMCC" "CMCC-ESM2" "ssp245" "tasmin" "day" 0 /data/fdo "catalog:21.T14995/bc915619-6220-4c01-aa64-0047c1026bae" /data/fdo/filelist.txt show
+# Example: ./FDO_workflow.py 'cmip6' 'nc' 'CMCC' 'CMCC-ESM2' 'ssp245' 'tasmin' 'day' 0 /data/fdo 'catalog:21.T14995/bc915619-6220-4c01-aa64-0047c1026bae' /data/fdo/filelist.txt show
+# Example: ./FDO_workflow.py '{"collection": "cmip6", "filetype": "nc", "query": {"cmip6:variable_id": {"eq": "tasmin"}, "cmip6:experiment_id": {"eq": "ssp245"}, "cmip6:institution_id": {"eq": "CMCC"}, "cmip6:frequency": {"eq": "day"}, "cmip6:source_id": {"eq": "CMCC-ESM2"}}}' 0 /data/fdo 'catalog:21.T14995/bc915619-6220-4c01-aa64-0047c1026bae' /data/fdo/filelist.txt show
 
 import sys
-if len(sys.argv) < 11:
+if len(sys.argv) == 6 or len(sys.argv) == 7:
+    query = sys.argv[1]
+    max_items = int(sys.argv[2])
+    output_path = sys.argv[3]
+    catalog = sys.argv[4]
+    output_file = sys.argv[5]
+    show = len(sys.argv) > 6
+    import json
+    try:
+        query = json.loads(query)
+    except json.JSONDecodeError as e:
+        print(f"Error decoding JSON: {e}")
+        sys.exit(1)
+    filetype = query["filetype"]
+elif len(sys.argv) >= 11:
+    collection = sys.argv[1]
+    filetype = sys.argv[2]
+    institution = sys.argv[3]
+    model = sys.argv[4]
+    experiment = sys.argv[5]
+    variable = sys.argv[6]
+    frequency = sys.argv[7]
+    max_items = int(sys.argv[8])
+    output_path = sys.argv[9]
+    catalog = sys.argv[10]
+    output_file = sys.argv[11]
+    show = len(sys.argv) > 12
+    query = {"collection": collection,
+             "filetype": filetype,
+             "query": {"cmip6:variable_id": {"eq": variable},
+                       "cmip6:experiment_id": {"eq": experiment},
+                       "cmip6:institution_id": {"eq": institution},
+                       "cmip6:frequency": {"eq": frequency},
+                       "cmip6:source_id": {"eq": model}}}
+else:
     print("Missed arguments (" + str(len(sys.argv)) + " given)")
     sys.exit(1)
-
-collection = sys.argv[1]
-filetype = sys.argv[2]
-institution = sys.argv[3]
-model = sys.argv[4]
-experiment = sys.argv[5]
-variable = sys.argv[6]
-frequency = sys.argv[7]
-max_items = int(sys.argv[8])
-output_path = sys.argv[9]
-catalog = sys.argv[10]
-output_file = sys.argv[11]
-show = len(sys.argv) > 12
 
 if catalog.startswith("catalog:"):
     catalog = catalog[8:]
@@ -26,13 +48,6 @@ if catalog.startswith("catalog:"):
 import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
-query = {"collection": collection,
-         "filetype": filetype,
-         "query": {"cmip6:variable_id": {"eq": variable},
-                   "cmip6:experiment_id": {"eq": experiment},
-                   "cmip6:institution_id": {"eq": institution},
-                   "cmip6:frequency": {"eq": frequency},
-                   "cmip6:source_id": {"eq": model}}}
 
 import os
 os.chdir(output_path)

@@ -94,7 +94,7 @@ class OphidiaTropicalNights(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaTropicalNightsFDO(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", temp_ref: int = 25, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", query: str = None, collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", temp_ref: int = 25, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -103,6 +103,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
 
         self.command = command
         self.catalog = catalog
+        self.free_query = query
         self.query = [collection, filetype, institution, model, experiment, measure, frequency]
         self.output_path = output_path
         self.output_file = output_file
@@ -148,6 +149,11 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
+        if self.free_query is None:
+            args = " ".join(self.query)
+        else:
+            args = self.free_query.replace("\"", "\\\\\\\"")
+
         exp = Experiment(name="Tropical Nights using FDO",
                 author="CMCC",
                 abstract="This workflow evaluates the number of tropical nights per year by using PyOphidia",
@@ -158,7 +164,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         tg = exp.newTask(name="Get data for tropical nights",
                 type="discovery",
                 operator=self.command,
-                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data"})
+                arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data", "space": "yes"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -234,7 +240,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaMinMaxScalerFDO(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", query: str = None, collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -243,6 +249,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
 
         self.command = command
         self.catalog = catalog
+        self.free_query = query
         self.query = [collection, filetype, institution, model, experiment, measure, frequency]
         self.output_path = output_path
         self.output_file = output_file
@@ -285,6 +292,11 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
+        if self.free_query is None:
+            args = " ".join(self.query)
+        else:
+            args = self.free_query.replace("\"", "\\\\\\\"")
+
         exp = Experiment(name="Scaler with local time averages using FDO",
                 author="CMCC",
                 abstract="This workflow re-scales the output data x to (x-min)/(max-min) by using PyOphidia",
@@ -295,7 +307,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
         tg = exp.newTask(name="Get data for max-min scaler",
                 type="discovery",
                 operator=self.command,
-                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data"})
+                arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data", "space": "yes"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -394,7 +406,7 @@ class OphidiaAnomalies(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaAnomaliesFDO(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", past_data: str = "historical", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", query: str = None, collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", past_data: str = "historical", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -403,6 +415,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
 
         self.command = command
         self.catalog = catalog
+        self.free_query = query
         self.query = [collection, filetype, institution, model, experiment, measure, frequency]
         self.output_path = output_path
         self.output_file = output_file
@@ -449,6 +462,11 @@ class OphidiaAnomaliesFDO(OphidiaTask):
         if config != {} and config['past_data']:
             self.past_data = config['past_data']
 
+        if self.free_query is None:
+            args = " ".join(self.query)
+        else:
+            args = self.free_query.replace("\"", "\\\\\\\"")
+
         exp = Experiment(name="Evaluation of anomalies using FDO",
                 author="CMCC",
                 abstract="This workflow evaluates the daily/monthly anomaly by using PyOphidia",
@@ -459,7 +477,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
         topg = exp.newTask(name="Get future data for anomalies",
                 type="discovery",
                 operator=self.command,
-                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get future data"})
+                arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get future data", "space": "yes"})
         top1 = exp.newTask(name="Import future data",
                 operator="oph_importnc2",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Future data"},
@@ -469,10 +487,12 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
         self.query[4] = self.past_data
+        if self.free_query is not None:
+            args = self.past_data.replace("\"", "\\\\\\\"")
         tpg = exp.newTask(name="Get past data for anomalies",
                 type="discovery",
                 operator=self.command,
-                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get past data"})
+                arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get past data", "space": "yes"})
         tp1 = exp.newTask(name="Import past data",
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Past data"},
@@ -588,7 +608,7 @@ class OphidiaImportAndReduce(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaImportAndReduceFDO(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = "tasmin", command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = "tasmin", command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", query: str = None, collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -597,6 +617,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
 
         self.command = command
         self.catalog = catalog
+        self.free_query = query
         self.query = [collection, filetype, institution, model, experiment, measure, frequency]
         self.output_path = output_path
         self.output_file = output_file
@@ -646,6 +667,11 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
+        if self.free_query is None:
+            args = " ".join(self.query)
+        else:
+            args = self.free_query.replace("\"", "\\\\\\\"")
+
         exp = Experiment(name="Get and process",
                 author="CMCC",
                 abstract="This workflow searches and imports a dataset from a catalog by using PyOphidia",
@@ -656,7 +682,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
         tg = exp.newTask(name="Get data",
                 type="discovery",
                 operator=self.command,
-                arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data"})
+                arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data", "space": "yes"})
         ti = exp.newTask(name="Import data",
                 operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": self.query[6][0], "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
@@ -670,7 +696,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaVorticityFDO(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", regrid_script = "regrid.sh", merge_script = "merge.sh", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, command: str = "/data/FDO_workflow.py", catalog: str = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae", query: str = None, collection: str = "cmip6", filetype: str = "nc", institution: str = "CMCC", model: str = "CMCC-ESM2", experiment: str = "ssp245", frequency: str = "day", output_path: str = "/data", output_file: str = "/data/filelist.txt", regrid_script = "regrid.sh", merge_script = "merge.sh", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -678,6 +704,7 @@ class OphidiaVorticityFDO(OphidiaTask):
 
         self.command = command
         self.catalog = catalog
+        self.free_query = query
         self.query = [collection, filetype, institution, model, experiment, "psl", frequency]
         self.output_path = output_path
         self.output_file = output_file
@@ -767,13 +794,13 @@ class OphidiaVorticityFDO(OphidiaTask):
         t1_lat = exp.newTask(name="Get latitude",
                     type="discovery",
                     operator=self.command,
-                    arguments={"args": " ".join(self.query) + " 1 " + self.output_path, "input": self.catalog, "output": self.output_file + ".lat", "extract": "yes"})
+                    arguments={"args": " ".join(self.query) + " 1 " + self.output_path, "input": self.catalog, "output": self.output_file + ".lat"})
 
         self.query[5] = self.measures[0]
         t1_psl = exp.newTask(name="Get PSL",
                     type="discovery",
                     operator=self.command,
-                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"},
+                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5]},
                     dependencies={t1_lat:''})
         t1_psl_list = exp.newTask(name="Get PSL file list",
                     operator="oph_set",
@@ -784,7 +811,7 @@ class OphidiaVorticityFDO(OphidiaTask):
         t1_u = exp.newTask(name="Get U",
                     type="discovery",
                     operator=self.command,
-                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
+                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5]})
         t1_u_list = exp.newTask(name="Get U file list",
                     operator="oph_set",
                     arguments={"key": "u_filelist"},
@@ -794,7 +821,7 @@ class OphidiaVorticityFDO(OphidiaTask):
         t1_v = exp.newTask(name="Get V",
                     type="discovery",
                     operator=self.command,
-                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5], "extract": "yes"})
+                    arguments={"args": " ".join(self.query) + " 0 " + self.output_path, "input": self.catalog, "output": self.output_file + "." + self.query[5]})
         t1_v_list = exp.newTask(name="Get V file list",
                     operator="oph_set",
                     arguments={"key": "v_filelist"},
