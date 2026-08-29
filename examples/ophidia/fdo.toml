@@ -12,6 +12,7 @@
         experiment = "ssp245"
         variable = "tasmin"
         frequency = "day"
+        query = '{"collection": "cmip6", "filetype": "nc", "query": {"cmip6:variable_id": {"eq": "tasmin"}, "cmip6:experiment_id": {"eq": "ssp245"}, "cmip6:institution_id": {"eq": "CMCC"}, "cmip6:frequency": {"eq": "day"}, "cmip6:source_id": {"eq": "CMCC-ESM2"}}}'
 [global_config.environment]
     class = "OphidiaEnv"
     name = "Ophidia Environment"
@@ -48,5 +49,5 @@
     class = "OphidiaAnomaliesFDO"
     name = "Ophidia Anomalies using FDO"
     [configs.task.kwargs]
-        past_data = "historical"
+        past_data = '{"collection": "cmip6", "filetype": "nc", "query": {"cmip6:variable_id": {"eq": "tasmin"}, "cmip6:experiment_id": {"eq": "historical"}, "cmip6:institution_id": {"eq": "CMCC"}, "cmip6:frequency": {"eq": "day"}, "cmip6:source_id": {"eq": "CMCC-ESM2"}}}'
 
