@@ -16,6 +16,10 @@ dependencies = [
 ophidia = [
     "pyophidia"
 ]
+fdo = [
+    "requests",
+    "pystac-client"
+]
 dask = [
     "dask",
     "distributed",
