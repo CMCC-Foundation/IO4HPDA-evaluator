@@ -10,9 +10,16 @@ class ESiWACEFramework(IO4HPDAFramework):
     def __init__(self, tasks: list[IO4HPDAEnvironment], name='ESiWACEFramework'):
         super().__init__(tasks, name)
 
-    def json_to_performance_csv(self, input_path, output_filename="experiment/results.csv"):
+    def json_to_performance_csv(self, input_path, output_filename=None):
         with open(input_path, 'r') as f:
             data = json.load(f)
+
+        # The destination can be declared in the configuration as [global_config.output].csv,
+        # which setup_from_configuration merges into every entry and stores in the results.
+        if output_filename is None:
+            output_filename = "experiment/results.csv"
+            if data:
+                output_filename = data[0]['config'].get('output', {}).get('csv', output_filename)
 
         rows = []
 
