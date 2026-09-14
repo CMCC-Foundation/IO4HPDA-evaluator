@@ -1047,7 +1047,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
     def get_info(self):
         try:
             result = []
-            data = self.response["response"][3]["objcontent"][0]["rowvalues"]
+            data = self.task.response["response"][3]["objcontent"][0]["rowvalues"]
             for task in data:
                 item = { "task": task[1], "value": float(task[8]) }
                 result.append(item)
