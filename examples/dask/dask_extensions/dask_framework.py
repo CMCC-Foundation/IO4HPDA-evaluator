@@ -1,4 +1,5 @@
 import json
+import os
 import pandas as pd
 import numpy as np
 
@@ -51,6 +52,9 @@ class ESiWACEFramework(IO4HPDAFramework):
         final_columns = ["Format", "Chunk layout", "Chunk Size", "Chunk Number", "Operation", "Library"] + target_cores
         pivot_df = pivot_df[final_columns]
 
+        output_dir = os.path.dirname(output_filename)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
         pivot_df.to_csv(output_filename, index=False)
         print(f"[+] Dataframe generated and saved at: {output_filename}")
         return pivot_df

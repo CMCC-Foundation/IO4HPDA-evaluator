@@ -73,6 +73,13 @@ class IO4HPDAFramework:
                 except ImportError:
                     import tomli
                     data = tomli.load(f)
+        elif isinstance(configs, dict):
+            data = configs
+        else:
+            raise TypeError(
+                f"'configs' must be a path or a parsed configuration dict, "
+                f"got {type(configs).__name__}"
+            )
         configs = data.get('configs', [])
         global_config = data.get('global_config', {})
         configs = [deep_update(global_config, config) for config in configs]
@@ -128,7 +135,7 @@ class IO4HPDAFramework:
             self._log_to_file()
 
     def run_matrix_benchmark(self, iterations: int = 1, configs = [], **kwargs):
-        self.setup_from_configuration(self, configs=configs, **kwargs)
+        self.setup_from_configuration(configs=configs, **kwargs)
         self.run_task(iterations)
 
     def _log_to_file(self):

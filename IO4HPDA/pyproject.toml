@@ -8,7 +8,9 @@ version = "0.0.1"
 description = "Framework to evaluate IO performance on HPDA workflows"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = []
+dependencies = [
+    "tomli; python_version < '3.11'"
+]
 
 [project.optional-dependencies]
 ophidia = [
@@ -16,8 +18,12 @@ ophidia = [
 ]
 dask = [
     "dask",
+    "distributed",
     "xarray",
-    "dask.distributed"
+    "zarr",
+    "netCDF4",
+    "h5netcdf",
+    "dask_jobqueue"
 ]
 
 [tool.setuptools.packages.find]
