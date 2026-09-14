@@ -22,6 +22,10 @@ class DaskDataGenerator(IO4HPDADataLoader):
 
     def generate(self):
         if not os.path.exists(self.path):
+            output_dir = os.path.dirname(self.path)
+            if output_dir:
+                os.makedirs(output_dir, exist_ok=True)
+
             dask_cluster = LocalCluster(
                 n_workers=8,
                 memory_limit=f'{32 // 8}G',
