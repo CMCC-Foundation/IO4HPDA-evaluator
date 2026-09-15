@@ -1,7 +1,3 @@
-# Capability demo: a Dask/xarray workflow fed by data acquired through an FDO
-# (PID -> DTR-validated STAC catalog -> CMIP6 assets). This is NOT a benchmark:
-# performance measurements live in configs.toml on synthetic/local datasets.
-#
 # Run from examples/dask:  ../../IO4HPDA/.venv/bin/python dask_fdo_workflow.py [fdo.toml]
 
 [global_config]
@@ -45,7 +41,6 @@
         frequency = "day"
         max_items = 0            # >0 truncates the list of discovered assets
 
-# 1) local files: FDO downloads the assets, xarray reads them from disk
 [[configs]]
 [configs.dataset]
     format = "NetCDF v4 (FDO download)"
@@ -53,10 +48,7 @@
         access = "download"
         download_path = "experiment/fdo"
 
-# 2) remote files: xarray reads the hrefs through netcdf-c byte ranges (#mode=bytes).
-# Disabled by default: against the CEDA endpoint a single HDF5 header took over 21
-# minutes to open, so enabling this entry makes the example hang in practice. The
-# loader still supports access = "remote"; uncomment to measure it on another endpoint.
+# xarray reads the hrefs through netcdf-c byte ranges (#mode=bytes).
 #[[configs]]
 #[configs.dataset]
 #    format = "NetCDF v4 (FDO remote)"
