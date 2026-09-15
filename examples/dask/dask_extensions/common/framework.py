@@ -62,7 +62,7 @@ class ESiWACEFramework(IO4HPDAFramework):
         output_dir = os.path.dirname(output_filename)
         if output_dir:
             os.makedirs(output_dir, exist_ok=True)
-        pivot_df.to_csv(output_filename, index=False)
+        pivot_df.to_csv(output_filename, index=False, sep=';')
         print(f"[+] Dataframe generated and saved at: {output_filename}")
         return pivot_df
 

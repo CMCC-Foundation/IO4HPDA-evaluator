@@ -5,7 +5,6 @@
     chunk_layout = "547, 136, 107"
     chunk_size = "304MB"
     chunk_number = "400"
-    format = "Zarr v2"
     dtype = "np.float32"
 
 [[configs]]
@@ -21,10 +20,13 @@
         memory_limit = "32G"
         nodes = 1
         local_directory = './dask_temp'
-[configs.dataset.loader]
-    class = "DaskDataGenerator"
-    name = "DataGenerator"
-    engine = 'zarr'
+[configs.dataset]
+    format = "Zarr v2"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataGenerator"
+        name = "DataGenerator"
+        engine = 'zarr'
 
 [[configs]]
 [configs.task]
@@ -39,10 +41,13 @@
         memory_limit = "32G"
         nodes = 1
         local_directory = './dask_temp'
-[configs.dataset.loader]
-    class = "DaskDataLoader"
-    name = "DataLoader"
-    engine = 'zarr'
+[configs.dataset]
+    format = "Zarr v2"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'zarr'
 
 [[configs]]
 [configs.task]
@@ -85,3 +90,25 @@
         class = "DaskDataLoader"
         name = "DataLoader"
         engine = 'netcdf4'
+
+#[[configs]]
+#[configs.task]
+#    class = "TropicalTask"
+#    name = "TropicalNight"
+#[configs.environment]
+#    class = "DaskEnv"
+#    name = "Xarray"
+#    [configs.environment.kwargs]
+#        cores = 4
+#        local = true
+#        memory_limit = "32G"
+#        nodes = 1
+#        local_directory = './dask_temp'
+#[configs.dataset]
+#    path = 'experiment/test_data_generate_v3.zarr'
+#    format = "Zarr v3"
+#    zarr_version = 3
+#    [configs.dataset.loader]
+#        class = "DaskDataGenerator"
+#        name = "DataGenerator"
+#        engine = 'zarr'
