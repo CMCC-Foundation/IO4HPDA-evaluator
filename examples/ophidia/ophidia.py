@@ -26,6 +26,7 @@ class OphidiaTask(IO4HPDATask):
         self.experiment = experiment
         self.build_provenance = build_provenance
         self.workflow = None
+        self.response = None
 
     def setup(self, client: Client, **config):
         if config != {} and config['build_provenance']:
@@ -40,6 +41,7 @@ class OphidiaTask(IO4HPDATask):
 
     def run(self):
         self.workflow.submit(exec_mode = "sync")
+        self.response = self.workflow.client.deserialize_response()
         if self.build_provenance:
             self.workflow.monitor(iterative = False, display = False)
             self.workflow.build_provenance(self.name, output_format = "json", display = False)
@@ -166,7 +168,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 operator=self.command,
                 arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data", "space": "yes"})
         ti = exp.newTask(name="Import data",
-                operator="oph_importnc2",
+                operator="oph_importncs",
                 arguments={"imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
                 dependencies={tg:'input'})
         te = exp.newTask(name="Take the minumum value per day",
@@ -309,7 +311,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 operator=self.command,
                 arguments={"args": args + "|0|" + self.output_path, "input": self.catalog, "output": self.output_file, "description": "Get data", "space": "yes"})
         ti = exp.newTask(name="Import data",
-                operator="oph_importnc2",
+                operator="oph_importncs",
                 arguments={"imp_dim": "time", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Raw data"},
                 dependencies={tg:'input'})
         tmin = exp.newTask(name="Evaluate the minimum values",
@@ -1045,10 +1047,11 @@ class OphidiaEnv(IO4HPDAEnvironment):
     def get_info(self):
         try:
             result = []
-            data = self.client.deserialize_response()["response"][3]["objcontent"][0]["rowvalues"]
+            data = self.task.response["response"][3]["objcontent"][0]["rowvalues"]
             for task in data:
                 item = { "task": task[1], "value": float(task[8]) }
                 result.append(item)
             return { "process_times": result }
         except Exception:
+            print("Info data cannot be retrieved")
             return None
