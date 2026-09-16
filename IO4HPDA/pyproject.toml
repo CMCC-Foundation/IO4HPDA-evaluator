@@ -29,6 +29,13 @@ dask = [
     "h5netcdf",
     "dask_jobqueue"
 ]
+# xesmf needs ESMF/esmpy, which are not installable from PyPI alone (esmpy is
+# conda-only): this extra documents the requirement and is meant to be installed
+# inside an environment that already provides ESMF, not on a plain pip venv.
+vorticity = [
+    "xesmf",
+    "scipy"
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
