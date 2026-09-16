@@ -212,3 +212,7 @@ __marimo__/
 *.json
 fdo-application
 *.md
+
+# Run output of the Dask/xarray examples (generated datasets, results, written NetCDF)
+examples/dask/experiment/
+

@@ -3,4 +3,5 @@
 from . import common
 from . import local
 from . import fdo
+from . import vorticity
 from .common.framework import ESiWACEFramework

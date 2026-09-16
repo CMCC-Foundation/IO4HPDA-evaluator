@@ -1,0 +1,76 @@
+# Run from examples/dask (the configuration path is relative):
+#   ../../IO4HPDA/.venv/bin/python dask_vorticity_workflow.py [vorticity.toml]
+#
+# Synthetic psl/uas/vas with an analytically known relative vorticity: lets
+# VorticityTask (and the conservative regrid) be validated locally, without FDO or
+# network access. See vorticity_fdo.toml for the CMIP6/FDO equivalent.
+
+[global_config]
+
+[global_config.output]
+    csv = "experiment/results_vorticity.csv"
+
+[global_config.task]
+    class = "VorticityTask"
+    name = "Vorticity"
+    [global_config.task.kwargs]
+        pressure_variable = "psl"
+        u_variable = "uas"
+        v_variable = "vas"
+        output_pressure_variable = "msl"
+        output_variable = "vo_10m"
+        lat_range = "0:70"
+        lon_range = "100:320"
+        new_grid = "r220x70"
+        equatorial_radius = 6378137.0
+        polar_radius = 6356752.0
+        derivative = "gradient"      # "spline" = natural cubic spline instead of centered differences (needs scipy)
+        engine = "netcdf4"
+        output_dtype = "float32"
+
+[global_config.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [global_config.environment.kwargs]
+        cores = 4
+        local = true
+        memory_limit = "8G"          # per worker, not per cluster
+        nodes = 1
+        local_directory = './dask_temp'
+
+[global_config.dataset]
+    path = 'experiment/wind_synthetic.nc'
+    chunk_layout = "92, -1, -1"
+    chunk_size = "N/A"
+    chunk_number = "N/A"
+    dtype = "np.float32"
+    [global_config.dataset.loader]
+        class = "DaskWindDataGenerator"
+        name = "WindDataGenerator"
+        engine = "netcdf4"
+        time_steps = 365
+        time_start = "2015-01-01"
+        lat_range = "-6:76"
+        lon_range = "94:326"
+        lat_step = 0.75
+        lon_step = 1.5
+        write_bounds = true
+
+# Native grid: vo_10m is directly comparable to the analytic vorticity field.
+[[configs]]
+[configs.dataset]
+    format = "NetCDF v4 (synthetic wind)"
+[configs.task]
+    [configs.task.kwargs]
+        regrid = false
+        output_path = "experiment/vorticity_synthetic.nc"
+
+# Same data, conservative remap onto the CDO r220x70 lonlat grid.
+[[configs]]
+[configs.dataset]
+    format = "NetCDF v4 (synthetic wind, conservative regrid)"
+[configs.task]
+    [configs.task.kwargs]
+        regrid = true
+        regrid_method = "conservative_normed"
+        output_path = "experiment/vorticity_synthetic_r220x70.nc"
