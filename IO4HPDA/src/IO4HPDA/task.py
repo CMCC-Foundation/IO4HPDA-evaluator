@@ -31,13 +31,17 @@ class IO4HPDATask(ABC):
         except ImportError:
             print("[*] requests is not installed, provenance publication is not allowed")
             return None
-        url = yprov_endpoint + "/documents/yourdoc"
+        url = yprov_endpoint + ("/" if yprov_endpoint[-1:] is not "/" else "") + "documents/yourdoc"
         headers = {
             "Content-Type": "application/json",
             "Authorization": "Bearer " + yprov_token
         }
-        print(f"[*] Publish provenance on {yprov_endpoint}...")
-        response = requests.put(url, headers=headers, json=json_data)
-        print(f"[+] Result: {response.text}")
+        print(f"[*] Publish provenance on {yprov_endpoint}...", flush = True)
+        try:
+            response = requests.put(url, headers=headers, json=json_data)
+        except Exception:
+            print("[*] Failed to upload the provenance")
+            return None
+        print(f"[+] Result: {response.text}", flush = True)
         return response.text
 
