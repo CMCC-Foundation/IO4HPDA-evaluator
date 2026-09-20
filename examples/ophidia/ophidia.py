@@ -16,7 +16,7 @@ class OphidiaDataLoader(IO4HPDADataLoader):
         pass
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, build_provenance: bool = False, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
         super().__init__(name, dataloader)
         if dataloader:
             self.input_data = dataloader.path
@@ -25,12 +25,16 @@ class OphidiaTask(IO4HPDATask):
         self.input_tasks = input_tasks
         self.experiment = experiment
         self.build_provenance = build_provenance
+        self.yprov_endpoint = yprov_endpoint
+        self.yprov_token = yprov_token
         self.workflow = None
         self.response = None
 
     def setup(self, client: Client, **config):
         if config != {} and config['build_provenance']:
             self.build_provenance = config['build_provenance']
+        if config != {} and config['yprov_endpoint']:
+            self.yprov_endpoint = config['yprov_endpoint']
         for i, task in enumerate(self.input_tasks):
             for j, s in enumerate(task.arguments):
                 if s.startswith("input="):
@@ -43,8 +47,19 @@ class OphidiaTask(IO4HPDATask):
         self.workflow.submit(exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
         if self.build_provenance:
+            print(f"[+] Build provenance...")
             self.workflow.monitor(iterative = False, display = False)
-            self.workflow.build_provenance(self.name, output_format = "json", display = False)
+            json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
+            print(f"[+] Result: {json_data}")
+            if self.yprov_endpoint is not None and self.yprov_token is not None:
+                url = self.yprov_endpoint + "documents/yourdoc"
+                headers = {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + self.yprov_token
+                }
+                print(f"[+] Publish provenance on {self.yprov_endpoint}...")
+                response = requests.put(url, headers=headers, json=json_data)
+                print(f"[+] Result: {response.text}")
 
 class OphidiaTropicalNights(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
@@ -1053,5 +1068,5 @@ class OphidiaEnv(IO4HPDAEnvironment):
                 result.append(item)
             return { "process_times": result }
         except Exception:
-            print("Info data cannot be retrieved")
+            print("[+] Info data cannot be retrieved")
             return None
