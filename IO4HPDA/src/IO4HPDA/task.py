@@ -31,7 +31,7 @@ class IO4HPDATask(ABC):
         except ImportError:
             print("[*] requests is not installed, provenance publication is not allowed")
             return None
-        url = yprov_endpoint + "documents/yourdoc"
+        url = yprov_endpoint + "/documents/yourdoc"
         headers = {
             "Content-Type": "application/json",
             "Authorization": "Bearer " + yprov_token

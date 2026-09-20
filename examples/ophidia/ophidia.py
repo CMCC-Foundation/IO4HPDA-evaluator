@@ -29,6 +29,7 @@ class OphidiaTask(IO4HPDATask):
         self.yprov_token = yprov_token
         self.workflow = None
         self.response = None
+        self.task_output = None
 
     def setup(self, client: Client, **config):
         if config != {} and config['build_provenance']:
@@ -192,9 +193,14 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 operator="oph_reduce2",
                 arguments={"operation": "sum", "concept_level": "y", "description": "Number of tropical nights"},
                 dependencies={tn:'cube'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc"},
+                dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = []
-        super().setup(client, **config)
+        self.task_output = self.output_path + "/output_file.nc"
+        super().setup(client, **config)g
 
 class OphidiaMinMaxScaler(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
@@ -343,8 +349,13 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 operator="oph_intercube",
                 arguments={"operation": "div", "extension_type": "append", "description": "Re-scaled data"},
                 dependencies={tn:'cube', td:'cube2'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc"},
+                dependencies={te:'cube'})
         self.experiment = exp
         self.input_tasks = []
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaAnomalies(OphidiaTask):
@@ -536,8 +547,13 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 operator="oph_intercube",
                 arguments={"extension_type": "append", "description": "Anomaly data"},
                 dependencies={top2:'cube', tca:'cube2'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc"},
+                dependencies={te:'cube'})
         self.experiment = exp
         self.input_tasks = []
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaImport(OphidiaTask):
@@ -702,8 +718,13 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
                 operator="oph_reduce2",
                 arguments={"operation": self.operator, "concept_level": self.concept_level, "description": "Reduced data"},
                 dependencies={ti:'cube'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc"},
+                dependencies={te:'cube'})
         self.experiment = exp
         self.input_tasks = []
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaVorticityFDO(OphidiaTask):
@@ -992,7 +1013,7 @@ class OphidiaVorticityFDO(OphidiaTask):
     
         t10 = exp.newTask(name="Merge outputs",
                     operator="oph_generic",
-                    arguments={"command": self.merge_script, "output": self.output_path + "/both@{source_file+3}", "args": self.output_variable1},
+                    arguments={"command": self.merge_script, "output": self.output_path + "/output_file.nc", "args": self.output_variable1},
                     dependencies={tp4:'input', t9:'input'})
 
         if struct_is_equal:
@@ -1004,6 +1025,7 @@ class OphidiaVorticityFDO(OphidiaTask):
     
         self.experiment = exp
         self.input_tasks = []
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaEnv(IO4HPDAEnvironment):
