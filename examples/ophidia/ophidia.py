@@ -49,8 +49,9 @@ class OphidiaTask(IO4HPDATask):
     def run(self):
         self.workflow.submit(exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
+        print(f"[*] Obtained task output: {self.task_output}")
         if self.build_provenance:
-            print(f"[*] Build provenance...")
+            print("[*] Build provenance...")
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
             print(f"[+] Result: {json_data}")
@@ -1013,7 +1014,7 @@ class OphidiaVorticityFDO(OphidiaTask):
     
         t10 = exp.newTask(name="Merge outputs",
                     operator="oph_generic",
-                    arguments={"command": self.merge_script, "output": self.output_path + "/output_file.nc", "args": self.output_variable1},
+                    arguments={"command": self.merge_script, "output": self.output_path + ("/both@{source_file+3}" if struct_is_equal else "/output_file.nc"), "args": self.output_variable1},
                     dependencies={tp4:'input', t9:'input'})
 
         if struct_is_equal:
@@ -1022,10 +1023,15 @@ class OphidiaVorticityFDO(OphidiaTask):
                     operator="oph_endfor",
                     arguments={},
                     dependencies={t10:''})
+
+            t12 = exp.newTask(name="Zip outputs",
+                    operator="oph_generic",
+                    arguments={"command": "zip -m", "args": self.output_path + "/output_file.zip " + self.output_path + "/both*.nc"},
+                    dependencies={t11:''})
     
         self.experiment = exp
         self.input_tasks = []
-        self.task_output = self.output_path + "/output_file.nc"
+        self.task_output = self.output_path + ("/output_file.zip" if struct_is_equal else "/output_file.nc")
         super().setup(client, **config)
 
 class OphidiaEnv(IO4HPDAEnvironment):
@@ -1064,7 +1070,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
                 print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
                 time.sleep(5)
                 rthreads = self.client.get_cluster_size()
-            print(f"[+] All the I/O servers are running")
+            print("[+] All the I/O servers are running")
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;")
 
@@ -1073,7 +1079,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
         if self.partition is not None and self.threads > 0:
             self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
-            print(f"[+] All the I/O servers have been stopped")
+            print("[+] All the I/O servers have been stopped")
 
     def get_info(self):
         try:
