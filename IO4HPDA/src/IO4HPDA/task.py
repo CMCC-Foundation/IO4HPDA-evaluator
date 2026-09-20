@@ -22,7 +22,7 @@ class IO4HPDATask(ABC):
         pass
 
     @classmethod
-    def publish_yprov(json_data: str = None, yprov_endpoint: str = None, yprov_token: str = None):
+    def publish_yprov(cls, json_data: str = None, yprov_endpoint: str = None, yprov_token: str = None):
         if json_data is None or yprov_endpoint is None or yprov_token is None:
             return None
         url = yprov_endpoint + "documents/yourdoc"

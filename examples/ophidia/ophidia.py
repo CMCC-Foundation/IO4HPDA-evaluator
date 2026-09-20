@@ -53,7 +53,7 @@ class OphidiaTask(IO4HPDATask):
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
             print(f"[+] Result: {json_data}")
-            publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
+            self.__class__.publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
 
 class OphidiaTropicalNights(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
