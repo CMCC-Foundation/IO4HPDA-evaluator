@@ -998,13 +998,13 @@ class OphidiaVorticityFDO(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, **kwargs):
+    def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, project: str = "<OPHIDIA_PROJECT>", partition: str = None, **kwargs):
         super().__init__(task, name)
         self.threads = threads
         self.server = server
         self.container = container
-        self.project = "<OPHIDIA_PROJECT>"
-        self.partition = "mypartition"
+        self.project = project
+        self.partition = partition
         self.client = None
 
     def setup(self, **config):
@@ -1021,7 +1021,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.container = config['container']
         self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
         self.task.setup(self.client, **config)
-        if self.threads > 0:
+        if self.partition is not None and self.threads > 0:
             n1 = "s" if self.threads > 1 else ""
             print(f"[+] Starting {self.threads} I/O server{n1}")
             self.client.cluster(host_partition=self.partition, ndbms=self.threads)
@@ -1040,7 +1040,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
     def teardown(self):
         if self.container:
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
-        if self.threads > 0:
+        if self.partition is not None and self.threads > 0:
             self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
             print(f"[+] All the I/O servers have been stopped")
 

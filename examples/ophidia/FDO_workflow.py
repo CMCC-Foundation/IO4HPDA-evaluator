@@ -56,9 +56,11 @@ if output_path[-1] != "/":
 
 if show:
     filelist = fdo.showcollectiondata(query)
+    print(f"Found {len(filelist)} files")
 else:
     from pathlib import Path
     filelist = fdo.getcollectiondata(query, Path(output_path))
+    print(f"Downloaded {len(filelist)} files")
 
 if max_items > 0 and len(filelist) > max_items:
     filelist = filelist[:max_items]
