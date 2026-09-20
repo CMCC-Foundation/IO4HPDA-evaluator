@@ -35,6 +35,8 @@ class OphidiaTask(IO4HPDATask):
             self.build_provenance = config['build_provenance']
         if config != {} and config['yprov_endpoint']:
             self.yprov_endpoint = config['yprov_endpoint']
+        if config != {} and config['yprov_token']:
+            self.yprov_token = config['yprov_token']
         for i, task in enumerate(self.input_tasks):
             for j, s in enumerate(task.arguments):
                 if s.startswith("input="):
@@ -51,15 +53,7 @@ class OphidiaTask(IO4HPDATask):
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
             print(f"[+] Result: {json_data}")
-            if self.yprov_endpoint is not None and self.yprov_token is not None:
-                url = self.yprov_endpoint + "documents/yourdoc"
-                headers = {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer " + self.yprov_token
-                }
-                print(f"[+] Publish provenance on {self.yprov_endpoint}...")
-                response = requests.put(url, headers=headers, json=json_data)
-                print(f"[+] Result: {response.text}")
+            publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
 
 class OphidiaTropicalNights(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
