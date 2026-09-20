@@ -49,12 +49,12 @@ class OphidiaTask(IO4HPDATask):
     def run(self):
         self.workflow.submit(exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
-        print(f"[*] Obtained task output: {self.task_output}")
+        print(f"[*] Obtained task output: {self.task_output}", flush = True)
         if self.build_provenance:
-            print("[*] Build provenance...")
+            print("[*] Build provenance...", flush = True)
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
-            print(f"[+] Result: {json_data}")
+            print(f"[+] Result: {json_data}", flush = True)
             self.__class__.publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
 
 class OphidiaTropicalNights(OphidiaTask):
@@ -1060,17 +1060,17 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.task.setup(self.client, **config)
         if self.partition is not None and self.threads > 0:
             n1 = "s" if self.threads > 1 else ""
-            print(f"[+] Starting {self.threads} I/O server{n1}")
+            print(f"[+] Starting {self.threads} I/O server{n1}", flush = True)
             self.client.cluster(host_partition=self.partition, ndbms=self.threads)
             rthreads = 0
             while rthreads < self.threads:
                 n0 = "no" if rthreads == 0 else str(rthreads)
                 n1 = "s" if rthreads > 1 else ""
                 n2 = "are" if rthreads > 1 else "is"
-                print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)")
+                print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)", flush = True)
                 time.sleep(5)
                 rthreads = self.client.get_cluster_size()
-            print("[+] All the I/O servers are running")
+            print("[+] All the I/O servers are running", flush = True)
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;")
 
@@ -1079,7 +1079,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
         if self.partition is not None and self.threads > 0:
             self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
-            print("[+] All the I/O servers have been stopped")
+            print("[+] All the I/O servers have been stopped", flush = True)
 
     def get_info(self):
         try:
