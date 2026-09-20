@@ -10,6 +10,7 @@
     [global_config.environment.kwargs]
         threads = 16
         container = "io4hpda"
+        partition = "io4hpda"
 [global_config.dataset]
     shape = [2400, 680, 535]
     chunk_layout = "5478, 136, 107"
