@@ -20,3 +20,18 @@ class IO4HPDATask(ABC):
     def run(self):
         """Override this method with the task implementation that must be measured"""
         pass
+
+    @classmethod
+    def publish_yprov(json_data: str = None, yprov_endpoint: str = None, yprov_token: str = None):
+        if json_data is None or yprov_endpoint is None or yprov_token is None:
+            return None
+        url = yprov_endpoint + "documents/yourdoc"
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + yprov_token
+        }
+        print(f"[+] Publish provenance on {yprov_endpoint}...")
+        response = requests.put(url, headers=headers, json=json_data)
+        print(f"[+] Result: {response.text}")
+        return response.text
+
