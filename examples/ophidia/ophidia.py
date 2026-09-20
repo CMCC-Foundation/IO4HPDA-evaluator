@@ -201,7 +201,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         self.experiment = exp
         self.input_tasks = []
         self.task_output = self.output_path + "/output_file.nc"
-        super().setup(client, **config)g
+        super().setup(client, **config)
 
 class OphidiaMinMaxScaler(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
