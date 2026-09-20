@@ -49,7 +49,7 @@ class OphidiaTask(IO4HPDATask):
         self.workflow.submit(exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
         if self.build_provenance:
-            print(f"[+] Build provenance...")
+            print(f"[*] Build provenance...")
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
             print(f"[+] Result: {json_data}")
