@@ -16,7 +16,7 @@ class OphidiaDataLoader(IO4HPDADataLoader):
         pass
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, save_json: str = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
         super().__init__(name, dataloader)
         if dataloader:
             self.input_data = dataloader.path
@@ -24,6 +24,7 @@ class OphidiaTask(IO4HPDATask):
             self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
+        self.save_json = save_json
         self.build_provenance = build_provenance
         self.yprov_endpoint = yprov_endpoint
         self.yprov_token = yprov_token
@@ -32,6 +33,8 @@ class OphidiaTask(IO4HPDATask):
         self.task_output = None
 
     def setup(self, client: Client, **config):
+        if config != {} and config['save_json']:
+            self.save_json = config['save_json']
         if config != {} and config['build_provenance']:
             self.build_provenance = config['build_provenance']
         if config != {} and config['yprov_endpoint']:
@@ -43,6 +46,14 @@ class OphidiaTask(IO4HPDATask):
                 if s.startswith("input="):
                     task.arguments[j] = "input=" + self.input_data[i]
                     break
+        if self.save_json:
+            try:
+                import json
+                out_file = open(self.save_json, "w")
+                json.dump(self.experiment.workflow_to_json(), out_file, indent = 4)
+                out_file.close()
+            except ImportError:
+                print("[*] json is not installed, workflow cannot be not saved")
         Workflow.setclient(client)
         self.workflow = Workflow(self.experiment)
 
@@ -54,7 +65,7 @@ class OphidiaTask(IO4HPDATask):
             print("[*] Build provenance...", flush = True)
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
-            print(f"[+] Result: {json_data}", flush = True)
+            #print(f"[+] Result: {json_data}", flush = True)
             self.__class__.publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
 
 class OphidiaTropicalNights(OphidiaTask):
