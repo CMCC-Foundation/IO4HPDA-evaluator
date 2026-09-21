@@ -22,7 +22,7 @@ class IO4HPDATask(ABC):
         pass
 
     @classmethod
-    def publish_yprov(cls, json_data: str = None, yprov_endpoint: str = None, yprov_token: str = None):
+    def publish_yprov(cls, name: str = None, json_data: str = None, yprov_endpoint: str = None, yprov_token: str = None):
         if json_data is None or yprov_endpoint is None or yprov_token is None:
             print("[*] yProv parameters are not given, provenance publication is not allowed")
             return None
@@ -31,17 +31,16 @@ class IO4HPDATask(ABC):
         except ImportError:
             print("[*] requests is not installed, provenance publication is not allowed")
             return None
-        url = yprov_endpoint + ("/" if yprov_endpoint[-1:] is not "/" else "") + "documents/yourdoc"
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + yprov_token
-        }
+        url = yprov_endpoint.rstrip("/") + "/documents"
+        headers = {"Authorization": f"Bearer {yprov_token}"}
         print(f"[*] Publish provenance on {yprov_endpoint}...", flush = True)
         try:
-            response = requests.put(url, headers=headers, json=json_data)
+            response = requests.post(url, headers=headers, files={"document_file": (name, json_data, "application/json")}, timeout=120)
         except Exception:
             print("[*] Failed to upload the provenance")
             return None
-        print(f"[+] Result: {response.text}", flush = True)
-        return response.text
+        print(f"[+] Provenance uploaded (code {response.status_code}: {response.text})", flush = True)
+		response.raise_for_status()
+        record = response.json()
+        return record
 
