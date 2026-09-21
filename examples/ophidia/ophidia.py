@@ -47,13 +47,15 @@ class OphidiaTask(IO4HPDATask):
                     task.arguments[j] = "input=" + self.input_data[i]
                     break
         if self.save_json:
+            print("[*] Saving workflow...", flush = True)
             try:
                 import json
                 out_file = open(self.save_json, "w")
                 json.dump(self.experiment.workflow_to_json(), out_file, indent = 4)
                 out_file.close()
+                print("[+] Workflow saved", flush = True)
             except ImportError:
-                print("[*] json is not installed, workflow cannot be not saved")
+                print("[+] json is not installed, workflow cannot be not saved")
         Workflow.setclient(client)
         self.workflow = Workflow(self.experiment)
 
@@ -62,11 +64,12 @@ class OphidiaTask(IO4HPDATask):
         self.response = self.workflow.client.deserialize_response()
         print(f"[*] Obtained task output: {self.task_output}", flush = True)
         if self.build_provenance:
-            print("[*] Build provenance...", flush = True)
+            print("[*] Building provenance...", flush = True)
             self.workflow.monitor(iterative = False, display = False)
             json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
             #print(f"[+] Result: {json_data}", flush = True)
-            self.__class__.publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
+            response = self.__class__.publish_yprov(json_data, self.yprov_endpoint, self.yprov_token)
+            print(f"[+] Provenance saved ({response})", flush = True)
 
 class OphidiaTropicalNights(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
