@@ -16,7 +16,7 @@ class OphidiaDataLoader(IO4HPDADataLoader):
         pass
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, save_json: str = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, save_experiment: str = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
         super().__init__(name, dataloader)
         if dataloader:
             self.input_data = dataloader.path
@@ -24,7 +24,7 @@ class OphidiaTask(IO4HPDATask):
             self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
-        self.save_json = save_json
+        self.save_experiment = save_experiment
         self.build_provenance = build_provenance
         self.yprov_endpoint = yprov_endpoint
         self.yprov_token = yprov_token
@@ -33,8 +33,8 @@ class OphidiaTask(IO4HPDATask):
         self.task_output = None
 
     def setup(self, client: Client, **config):
-        if config != {} and config['save_json']:
-            self.save_json = config['save_json']
+        if config != {} and config['save_experiment']:
+            self.save_experiment = config['save_experiment']
         if config != {} and config['build_provenance']:
             self.build_provenance = config['build_provenance']
         if config != {} and config['yprov_endpoint']:
@@ -46,11 +46,11 @@ class OphidiaTask(IO4HPDATask):
                 if s.startswith("input="):
                     task.arguments[j] = "input=" + self.input_data[i]
                     break
-        if self.save_json:
+        if self.save_experiment:
             print("[*] Saving workflow...", flush = True)
             try:
                 import json
-                out_file = open(self.save_json, "w")
+                out_file = open(self.save_experiment, "w")
                 json.dump(self.experiment.workflow_to_json(), out_file, indent = 4)
                 out_file.close()
                 print("[+] Workflow saved", flush = True)
@@ -63,12 +63,21 @@ class OphidiaTask(IO4HPDATask):
         self.workflow.submit(exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
         print(f"[*] Obtained task output: {self.task_output}", flush = True)
-        if self.build_provenance:
-            print("[*] Building provenance...", flush = True)
-            self.workflow.monitor(iterative = False, display = False)
-            json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
-            print("[+] Provenance saved", flush = True)
-            response = self.__class__.publish_yprov(self.name, json_data, self.yprov_endpoint, self.yprov_token)
+        if not self.build_provenance:
+            return None
+        print("[*] Building provenance...", flush = True)
+        workflow_status = self.workflow.monitor(iterative = False, display = False)
+        if workflow_status != "OPH_STATUS_COMPLETED":
+            print(f"[+] Workflow is failed (exit status is {workflow_status})", flush = True)
+            return None
+        json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
+        print("[+] Provenance saved", flush = True)
+        #record = self.__class__.publish_yprov_from_dict(self.name, json_data, self.yprov_endpoint, self.yprov_token)
+        record = self.__class__.publish_yprov_from_file(self.name, self.name + ".json", self.yprov_endpoint, self.yprov_token)
+        if not record:
+            return None
+        print("[+] Pid: " + record["pid"])
+        return record["pid"]
 
 class OphidiaTropicalNights(OphidiaTask):
     def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
@@ -709,7 +718,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
             self.output_file = config['output_file']
 
         if self.free_query is None:
-            args = " ".join(self.query)
+            args = "|".join(self.query)
         else:
             args = self.free_query.replace("\"", "\\\\\\\"")
 
@@ -1073,7 +1082,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.task.setup(self.client, **config)
         if self.partition is not None and self.threads > 0:
             n1 = "s" if self.threads > 1 else ""
-            print(f"[+] Starting {self.threads} I/O server{n1}", flush = True)
+            print(f"[*] Starting {self.threads} I/O server{n1}", flush = True)
             self.client.cluster(host_partition=self.partition, ndbms=self.threads)
             rthreads = 0
             while rthreads < self.threads:
@@ -1083,7 +1092,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
                 print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)", flush = True)
                 time.sleep(5)
                 rthreads = self.client.get_cluster_size()
-            print("[+] All the I/O servers are running", flush = True)
+            print("[*] All the I/O servers are running", flush = True)
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;")
 
