@@ -16,7 +16,7 @@ class OphidiaDataLoader(IO4HPDADataLoader):
         pass
 
 class OphidiaTask(IO4HPDATask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, save_experiment: str = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], input_tasks: list[Task] = [], experiment: Experiment = None, experiment_args: str = None, save_experiment: str = None, build_provenance: bool = False, yprov_endpoint: str = None, yprov_token: str = None, **kwargs):
         super().__init__(name, dataloader)
         if dataloader:
             self.input_data = dataloader.path
@@ -24,6 +24,7 @@ class OphidiaTask(IO4HPDATask):
             self.input_data = input_data
         self.input_tasks = input_tasks
         self.experiment = experiment
+        self.experiment_args = experiment_args
         self.save_experiment = save_experiment
         self.build_provenance = build_provenance
         self.yprov_endpoint = yprov_endpoint
@@ -33,6 +34,8 @@ class OphidiaTask(IO4HPDATask):
         self.task_output = None
 
     def setup(self, client: Client, **config):
+        if config != {} and config['experiment_args']:
+            self.experiment_args = config['experiment_args']
         if config != {} and config['save_experiment']:
             self.save_experiment = config['save_experiment']
         if config != {} and config['build_provenance']:
@@ -60,16 +63,18 @@ class OphidiaTask(IO4HPDATask):
         self.workflow = Workflow(self.experiment)
 
     def run(self):
-        self.workflow.submit(exec_mode = "sync")
+        self.workflow.submit(*(self.experiment_args.split()), exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
-        print(f"[*] Obtained task output: {self.task_output}", flush = True)
+        if self.task_output or self.build_provenance:
+            workflow_status = self.workflow.monitor(iterative = False, display = False)
+            if workflow_status != "OPH_STATUS_COMPLETED":
+                print(f"[+] Workflow is failed (exit status is {workflow_status})", flush = True)
+                return None
+        if self.task_output:
+            print(f"[*] Obtained task output: {self.task_output}", flush = True)
         if not self.build_provenance:
             return None
         print("[*] Building provenance...", flush = True)
-        workflow_status = self.workflow.monitor(iterative = False, display = False)
-        if workflow_status != "OPH_STATUS_COMPLETED":
-            print(f"[+] Workflow is failed (exit status is {workflow_status})", flush = True)
-            return None
         json_data = self.workflow.build_provenance(self.name, output_format = "json", display = False)
         print("[+] Provenance saved", flush = True)
         #record = self.__class__.publish_yprov_from_dict(self.name, json_data, self.yprov_endpoint, self.yprov_token)
