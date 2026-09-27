@@ -815,20 +815,20 @@ class OphidiaVorticityFDO(OphidiaTask):
 
         import FDO
         fdo = FDO.FDO(self.catalog)
-        query = {"collection": self.query[0],
+        query_ext = {"collection": self.query[0],
                  "filetype": self.query[1],
                  "query": {"cmip6:source_id": {"eq": self.query[2]},
                            "cmip6:experiment_id": {"eq": self.query[3]},
                            "cmip6:frequency": {"eq": self.query[5]},
                            "cmip6:variable_id": {"eq": self.measures[0]}}}
-        psl_filelist = fdo.showcollectiondata(query)
-        query = {"collection": self.query[0],
+        psl_filelist = fdo.showcollectiondata(query_ext)
+        query_ext = {"collection": self.query[0],
                  "filetype": self.query[1],
                  "query": {"cmip6:source_id": {"eq": self.query[2]},
                            "cmip6:experiment_id": {"eq": self.query[3]},
                            "cmip6:frequency": {"eq": self.query[5]},
                            "cmip6:variable_id": {"eq": self.measures[1]}}}
-        u_filelist = fdo.showcollectiondata(query)
+        u_filelist = fdo.showcollectiondata(query_ext)
         struct_is_equal = len(psl_filelist) == len(u_filelist)
 
         exp = Experiment(name="Vorticity",
