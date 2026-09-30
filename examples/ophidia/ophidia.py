@@ -938,16 +938,14 @@ class OphidiaVorticityFDO(OphidiaTask):
 
             tu1 = exp.newTask(name="Import U",
                     operator="oph_importnc2",
-                    #arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
-                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
 
         else:
 
             tu1 = exp.newTask(name="Import U",
                     operator="oph_importncs",
-                    #arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
-                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lat", "measure": self.measures[1], "input": "@{u_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t1_u_list:''})
     
         tu1b = exp.newTask(name="Put radius factor",
@@ -974,16 +972,14 @@ class OphidiaVorticityFDO(OphidiaTask):
 
             tv1 = exp.newTask(name="Import V",
                     operator="oph_importnc2",
-                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
-                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
 
         else:
 
             tv1 = exp.newTask(name="Import V",
                     operator="oph_importncs",
-                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
-                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t1_v_list:''})
     
         tv2 = exp.newTask(name="Evaluate dv/dlon",
