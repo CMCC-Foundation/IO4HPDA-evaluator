@@ -63,7 +63,10 @@ class OphidiaTask(IO4HPDATask):
         self.workflow = Workflow(self.experiment)
 
     def run(self):
-        self.workflow.submit(*(self.experiment_args.split()), exec_mode = "sync")
+        if self.experiment_args is None:
+            self.workflow.submit(exec_mode = "sync")
+        else:
+            self.workflow.submit(*(self.experiment_args.split()), exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
         if self.task_output or self.build_provenance:
             workflow_status = self.workflow.monitor(iterative = False, display = False)
