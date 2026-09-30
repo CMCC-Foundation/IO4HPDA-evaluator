@@ -974,7 +974,7 @@ class OphidiaVorticityFDO(OphidiaTask):
 
             tv1 = exp.newTask(name="Import V",
                     operator="oph_importnc2",
-                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{u_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist_&{source}}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t4:''})
 
@@ -982,7 +982,7 @@ class OphidiaVorticityFDO(OphidiaTask):
 
             tv1 = exp.newTask(name="Import V",
                     operator="oph_importncs",
-                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{u_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
+                    #arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": self.plev_name + "|lat|lon", "subset_filter": "85000|" + self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     arguments={"imp_dim": "lon", "measure": self.measures[2], "input": "@{v_filelist}", "container": self.container, "nfrag": str(self.threads), "subset_dims": "lat|lon", "subset_filter": self.lat_range + "|" + self.lon_range, "subset_type": "coord"},
                     dependencies={t1_v_list:''})
     
@@ -1071,7 +1071,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.partition = config['partition']
         if config != {} and config['container']:
             self.container = config['container']
-        self.client = Client(server=self.server, read_env=True, project=self.project, api_mode=False)
+        self.client = Client(server=self.server, read_env=True, project=self.project)
         self.task.setup(self.client, **config)
         if self.partition is not None and self.threads > 0:
             n1 = "s" if self.threads > 1 else ""
@@ -1087,11 +1087,11 @@ class OphidiaEnv(IO4HPDAEnvironment):
                 rthreads = self.client.get_cluster_size()
             print("[*] All the I/O servers are running", flush = True)
         if self.container:
-            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;")
+            self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;", on_error="skip")
 
     def teardown(self):
         if self.container:
-            self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";")
+            self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";", on_error="skip")
         if self.partition is not None and self.threads > 0:
             self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
             print("[+] All the I/O servers have been stopped", flush = True)
