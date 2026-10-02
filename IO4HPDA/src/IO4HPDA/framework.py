@@ -60,11 +60,11 @@ class IO4HPDAFramework:
         else:
             raise ValueError("No library set")
         env.config = config
-        print(f"[+] Add task '{task_name}' (task type {task_type}, environment type {library_type})")
+        print(f"[+] Add task '{task_name}' (task type {task_type}, environment type {library_type})", flush = True)
         return env
 
     def setup_from_configuration(self, configs = [], **kwargs):
-        print(f"[*] Load configuration...")
+        print(f"[*] Load configuration...", flush = True)
         if isinstance(configs, str) or isinstance(configs, Path):
             with open(configs, "rb") as f:
                 try:
@@ -83,19 +83,19 @@ class IO4HPDAFramework:
         configs = data.get('configs', [])
         global_config = data.get('global_config', {})
         configs = [deep_update(global_config, config) for config in configs]
-        print(f"[*] Configuration loaded")
+        print(f"[*] Configuration loaded", flush = True)
 
-        print(f"[*] Scanning for tasks...")
+        print(f"[*] Scanning for tasks...", flush = True)
         for config in configs:
             env = self._get_task_from_config(config, **kwargs)
             if env:
                 self.tasks.append(env)
-        print(f"[*] Scanning completed")
+        print(f"[*] Scanning completed", flush = True)
 
     def run_task(self, iterations: int = 1):
         for task in self.tasks:
             nn = "s" if iterations > 1 else ""
-            print(f"[*] Start task '{task.task.name}' over '{task.name}' ({iterations} iteration{nn})")
+            print(f"[*] Start task '{task.task.name}' over '{task.name}' ({iterations} iteration{nn})", flush = True)
 
             task.prepare_data()
 
@@ -105,11 +105,15 @@ class IO4HPDAFramework:
             
             for i in range(iterations):
 
+                print(f"[+] Iteration {i} out of {iterations}...", flush = True)
+
                 running_time = -time.perf_counter_ns()
                 
                 task.run()
 
                 running_time  += time.perf_counter_ns()
+
+                print(f"[+] Iteration {i} completed", flush = True)
 
                 task_info = task.get_info()
                 task_metrics.append({
@@ -121,9 +125,9 @@ class IO4HPDAFramework:
                 task.clear()
 
             print(f"[+] Task {task.task.name} completed")
-            print(f"[*] Cleaning up")
+            print(f"[*] Cleaning up", flush = True)
             task.teardown()
-            print(f"[+] Clean-up completed")
+            print(f"[+] Clean-up completed", flush = True)
 
             final_res = {
                 "benchmark_name": self.name,
