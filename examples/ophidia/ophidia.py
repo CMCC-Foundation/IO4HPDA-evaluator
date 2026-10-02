@@ -1088,6 +1088,10 @@ class OphidiaEnv(IO4HPDAEnvironment):
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;", on_error="skip")
 
+    def clear(self):
+        if self.container:
+            self.client.submit("oph_delete cube=[container=" + self.container + "];", on_error="skip")
+
     def teardown(self):
         if self.container:
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";", on_error="skip")

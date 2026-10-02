@@ -14,11 +14,15 @@ class IO4HPDAEnvironment(ABC):
         self.config = None
 
     def setup(self):
-        """Optional: This method will be called before the run to setup the environment"""
+        """Optional: This method will be called before setting up the environment"""
         pass
 
     def teardown(self):
-        """Optional: This method will be called at the end of the run to clean the environment"""
+        """Optional: This method will be called at the end to clean the environment"""
+        pass
+
+    def clear(self):
+        """Optional: This method will be called at the end of each run"""
         pass
 
     def prepare_data(self):
