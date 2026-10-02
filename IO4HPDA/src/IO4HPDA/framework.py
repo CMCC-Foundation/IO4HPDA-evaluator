@@ -118,6 +118,8 @@ class IO4HPDAFramework:
                     "info": task_info if task_info else {}
                 })
 
+                task.clear()
+
             print(f"[+] Task {task.task.name} completed")
             print(f"[*] Cleaning up")
             task.teardown()
