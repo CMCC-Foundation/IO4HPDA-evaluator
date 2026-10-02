@@ -60,9 +60,9 @@ class OphidiaTask(IO4HPDATask):
             except ImportError:
                 print("[+] json is not installed, workflow cannot be not saved")
         Workflow.setclient(client)
-        self.workflow = Workflow(self.experiment)
 
     def run(self):
+        self.workflow = Workflow(self.experiment)
         if self.experiment_args is None:
             self.workflow.submit(exec_mode = "sync")
         else:
