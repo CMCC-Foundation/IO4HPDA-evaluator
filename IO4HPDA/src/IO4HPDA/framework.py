@@ -105,7 +105,7 @@ class IO4HPDAFramework:
             
             for i in range(iterations):
 
-                print(f"[+] Iteration {i} out of {iterations}...", flush = True)
+                print(f"[+] Iteration {i+1} out of {iterations}...", flush = True)
 
                 running_time = -time.perf_counter_ns()
                 
@@ -113,7 +113,7 @@ class IO4HPDAFramework:
 
                 running_time  += time.perf_counter_ns()
 
-                print(f"[+] Iteration {i} completed", flush = True)
+                print(f"[+] Iteration {i+1} completed", flush = True)
 
                 task_info = task.get_info()
                 task_metrics.append({

@@ -1049,29 +1049,17 @@ class OphidiaVorticityFDO(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, project: str = "R000", partition: str = None, **kwargs):
+    def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, project: str = "R000", partition: str = None, reboot: bool = False, **kwargs):
         super().__init__(task, name)
         self.threads = threads
         self.server = server
         self.container = container
         self.project = project
         self.partition = partition
+        self.reboot = reboot
         self.client = None
 
-    def setup(self, **config):
-        # config override from config file if set
-        if config != {} and config['threads']:
-            self.threads = config['threads']
-        if config != {} and config['server']:
-            self.server = config['server']
-        if config != {} and config['project']:
-            self.project = config['project']
-        if config != {} and config['partition']:
-            self.partition = config['partition']
-        if config != {} and config['container']:
-            self.container = config['container']
-        self.client = Client(server=self.server, read_env=True, project=self.project)
-        self.task.setup(self.client, **config)
+    def _load_partition(self):
         if self.partition is not None and self.threads > 0:
             n1 = "s" if self.threads > 1 else ""
             print(f"[*] Starting {self.threads} I/O server{n1}", flush = True)
@@ -1088,9 +1076,23 @@ class OphidiaEnv(IO4HPDAEnvironment):
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;", on_error="skip")
 
-    def clear(self):
-        if self.container:
-            self.client.submit("oph_delete cube=[container=" + self.container + "];", on_error="skip")
+    def setup(self, **config):
+        # config override from config file if set
+        if config != {} and config['threads']:
+            self.threads = config['threads']
+        if config != {} and config['server']:
+            self.server = config['server']
+        if config != {} and config['container']:
+            self.container = config['container']
+        if config != {} and config['project']:
+            self.project = config['project']
+        if config != {} and config['partition']:
+            self.partition = config['partition']
+        if config != {} and config['reboot']:
+            self.reboot = config['reboot']
+        self.client = Client(server=self.server, read_env=True, project=self.project)
+        self.task.setup(self.client, **config)
+        self._load_partition()
 
     def teardown(self):
         if self.container:
@@ -1098,6 +1100,13 @@ class OphidiaEnv(IO4HPDAEnvironment):
         if self.partition is not None and self.threads > 0:
             self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
             print("[+] All the I/O servers have been stopped", flush = True)
+
+    def clear(self):
+        if self.reboot:
+            self.teardown()
+            self._load_partition()
+        elif self.container:
+            self.client.submit("oph_delete cube=[container=" + self.container + "];", on_error="skip")
 
     def get_info(self):
         try:
