@@ -329,7 +329,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
         if config != {} and config['measure']:
             self.measure = config['measure']
             self.query[4] = config['measure']
-         if config != {} and config['output_path']:
+        if config != {} and config['output_path']:
             self.output_path = config['output_path']
 
         if config != {} and config['command']:
@@ -421,7 +421,7 @@ class OphidiaAnomalies(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
-         if config != {} and config['output_path']:
+        if config != {} and config['output_path']:
             self.output_path = config['output_path']
         exp = Experiment(name="Evaluation of anomalies",
                 author="CMCC",
