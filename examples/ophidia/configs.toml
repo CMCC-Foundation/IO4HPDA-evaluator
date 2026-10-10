@@ -3,6 +3,7 @@
     [global_config.task.kwargs]
         measure = "T_2M"
         threads = 16
+        frags = 16
         container = "io4hpda"
 [global_config.environment]
     class = "OphidiaEnv"
