@@ -105,7 +105,7 @@ class IO4HPDAFramework:
             
             for i in range(iterations):
 
-                j = i + 1;
+                j = i + 1
                 print(f"[+] Iteration {j} out of {iterations}...", flush = True)
 
                 running_time = -time.perf_counter_ns()
