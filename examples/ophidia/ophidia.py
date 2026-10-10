@@ -88,12 +88,13 @@ class OphidiaTask(IO4HPDATask):
         return record["pid"]
 
 class OphidiaTropicalNights(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, temp_ref: int = 25, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", temp_ref: int = 25, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
         self.temp_ref = temp_ref # 25 °C
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
@@ -108,6 +109,8 @@ class OphidiaTropicalNights(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
         if config != {} and config['temp_ref']:
             self.temp_ref = config['temp_ref']
         exp = Experiment(name="Tropical Nights",
@@ -132,8 +135,13 @@ class OphidiaTropicalNights(OphidiaTask):
                 operator="oph_reduce2",
                 arguments={"operation": "sum", "concept_level": "y", "description": "Number of tropical nights"},
                 dependencies={tn:'cube'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
+                dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = [ti]
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaTropicalNightsFDO(OphidiaTask):
@@ -143,12 +151,12 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
 
         self.command = command
         self.catalog = catalog
         self.free_query = query
         self.query = [collection, filetype, model, experiment, measure, frequency]
-        self.output_path = output_path
         self.output_file = output_file
 
         self.temp_ref = temp_ref # 20 °C
@@ -166,6 +174,8 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         if config != {} and config['measure']:
             self.measure = config['measure']
             self.query[4] = config['measure']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
         if config != {} and config['temp_ref']:
             self.temp_ref = config['temp_ref']
 
@@ -185,8 +195,6 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
             self.query[4] = config['variable']
         if config != {} and config['frequency']:
             self.query[5] = config['frequency']
-        if config != {} and config['output_path']:
-            self.output_path = config['output_path']
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
@@ -224,7 +232,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 dependencies={tn:'cube'})
         tout = exp.newTask(name="Export data",
                 operator="oph_exportnc2",
-                arguments={"output": self.output_path + "/output_file.nc"},
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
                 dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = []
@@ -232,7 +240,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaMinMaxScaler(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
@@ -251,6 +259,8 @@ class OphidiaMinMaxScaler(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
         exp = Experiment(name="Scaler with local time averages",
                 author="CMCC",
                 abstract="This workflow re-scales the output data x to (x-min)/(max-min) by using PyOphidia",
@@ -281,8 +291,13 @@ class OphidiaMinMaxScaler(OphidiaTask):
                 operator="oph_intercube",
                 arguments={"operation": "div", "extension_type": "append", "description": "Re-scaled data"},
                 dependencies={tn:'cube', td:'cube2'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
+                dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = [ti]
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaMinMaxScalerFDO(OphidiaTask):
@@ -292,12 +307,12 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
 
         self.command = command
         self.catalog = catalog
         self.free_query = query
         self.query = [collection, filetype, model, experiment, measure, frequency]
-        self.output_path = output_path
         self.output_file = output_file
 
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
@@ -314,6 +329,8 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
         if config != {} and config['measure']:
             self.measure = config['measure']
             self.query[4] = config['measure']
+         if config != {} and config['output_path']:
+            self.output_path = config['output_path']
 
         if config != {} and config['command']:
             self.command = config['command']
@@ -331,8 +348,6 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
             self.query[4] = config['variable']
         if config != {} and config['frequency']:
             self.query[5] = config['frequency']
-        if config != {} and config['output_path']:
-            self.output_path = config['output_path']
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
@@ -378,20 +393,21 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 dependencies={tn:'cube', td:'cube2'})
         tout = exp.newTask(name="Export data",
                 operator="oph_exportnc2",
-                arguments={"output": self.output_path + "/output_file.nc"},
-                dependencies={te:'cube'})
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
+                dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = []
         self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaAnomalies(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
@@ -405,6 +421,8 @@ class OphidiaAnomalies(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
+         if config != {} and config['output_path']:
+            self.output_path = config['output_path']
         exp = Experiment(name="Evaluation of anomalies",
                 author="CMCC",
                 abstract="This workflow evaluates the daily/monthly anomaly by using PyOphidia",
@@ -450,8 +468,13 @@ class OphidiaAnomalies(OphidiaTask):
                 operator="oph_intercube",
                 arguments={"extension_type": "append", "description": "Anomaly data"},
                 dependencies={top2:'cube', tca:'cube2'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
+                dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = [tp1, top1]
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaAnomaliesFDO(OphidiaTask):
@@ -461,12 +484,12 @@ class OphidiaAnomaliesFDO(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
 
         self.command = command
         self.catalog = catalog
         self.free_query = query
         self.query = [collection, filetype, model, experiment, measure, frequency]
-        self.output_path = output_path
         self.output_file = output_file
 
         self.past_data = past_data
@@ -484,6 +507,8 @@ class OphidiaAnomaliesFDO(OphidiaTask):
         if config != {} and config['measure']:
             self.measure = config['measure']
             self.query[4] = config['measure']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
 
         if config != {} and config['command']:
             self.command = config['command']
@@ -501,8 +526,6 @@ class OphidiaAnomaliesFDO(OphidiaTask):
             self.query[4] = config['variable']
         if config != {} and config['frequency']:
             self.query[5] = config['frequency']
-        if config != {} and config['output_path']:
-            self.output_path = config['output_path']
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
@@ -574,8 +597,8 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={top2:'cube', tca:'cube2'})
         tout = exp.newTask(name="Export data",
                 operator="oph_exportnc2",
-                arguments={"output": self.output_path + "/output_file.nc"},
-                dependencies={te:'cube'})
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
+                dependencies={to:'cube'})
         self.experiment = exp
         self.input_tasks = []
         self.task_output = self.output_path + "/output_file.nc"
@@ -616,13 +639,14 @@ class OphidiaImport(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaImportAndReduce(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, operator: str = "avg", concept_level: str = "A", **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", operator: str = "avg", concept_level: str = "A", **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.measure = measure
         self.operator = operator
+        self.output_path = output_path
         self.concept_level = concept_level
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
@@ -637,6 +661,8 @@ class OphidiaImportAndReduce(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measure']:
             self.measure = config['measure']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
         if config != {} and config['operator']:
             self.operator = config['operator']
         if config != {} and config['concept_level']:
@@ -655,8 +681,13 @@ class OphidiaImportAndReduce(OphidiaTask):
                 operator="oph_reduce2",
                 arguments={"operation": self.operator, "concept_level": self.concept_level, "description": "Reduced data"},
                 dependencies={ti:'cube'})
+        tout = exp.newTask(name="Export data",
+                operator="oph_exportnc2",
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
+                dependencies={te:'cube'})
         self.experiment = exp
         self.input_tasks = [ti]
+        self.task_output = self.output_path + "/output_file.nc"
         super().setup(client, **config)
 
 class OphidiaImportAndReduceFDO(OphidiaTask):
@@ -666,12 +697,12 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
 
         self.command = command
         self.catalog = catalog
         self.free_query = query
         self.query = [collection, filetype, model, experiment, measure, frequency]
-        self.output_path = output_path
         self.output_file = output_file
 
         self.operator = operator
@@ -690,6 +721,8 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
         if config != {} and config['measure']:
             self.measure = config['measure']
             self.query[4] = config['measure']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
         if config != {} and config['operator']:
             self.operator = config['operator']
         if config != {} and config['concept_level']:
@@ -712,8 +745,6 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
             self.query[4] = config['variable']
         if config != {} and config['frequency']:
             self.query[5] = config['frequency']
-        if config != {} and config['output_path']:
-            self.output_path = config['output_path']
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
@@ -743,7 +774,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
                 dependencies={ti:'cube'})
         tout = exp.newTask(name="Export data",
                 operator="oph_exportnc2",
-                arguments={"output": self.output_path + "/output_file.nc"},
+                arguments={"output": self.output_path + "/output_file.nc", "force": "yes"},
                 dependencies={te:'cube'})
         self.experiment = exp
         self.input_tasks = []
@@ -756,12 +787,12 @@ class OphidiaVorticityFDO(OphidiaTask):
         self.threads = threads
         self.frags = frags
         self.container = container
+        self.output_path = output_path
 
         self.command = command
         self.catalog = catalog
         self.free_query = query
         self.query = [collection, filetype, model, experiment, "psl", frequency]
-        self.output_path = output_path
         self.output_file = output_file
 
         self.regrid_script = regrid_script
@@ -789,6 +820,8 @@ class OphidiaVorticityFDO(OphidiaTask):
             self.container = config['container']
         if config != {} and config['measures']:
             self.measures = config['measures']
+        if config != {} and config['output_path']:
+            self.output_path = config['output_path']
 
         if config != {} and config['command']:
             self.command = config['command']
@@ -806,8 +839,6 @@ class OphidiaVorticityFDO(OphidiaTask):
             self.query[4] = config['variable']
         if config != {} and config['frequency']:
             self.query[5] = config['frequency']
-        if config != {} and config['output_path']:
-            self.output_path = config['output_path']
         if config != {} and config['output_file']:
             self.output_file = config['output_file']
 
@@ -929,7 +960,7 @@ class OphidiaVorticityFDO(OphidiaTask):
     
         tp3 = exp.newTask(name="Export PSL",
                     operator="oph_exportnc2",
-                    arguments={"output": self.output_path + "/psl@{source_file+3}"},
+                    arguments={"output": self.output_path + "/psl@{source_file+3}", "force": "yes"},
                     dependencies={tp2:'cube'})
     
         tp4 = exp.newTask(name="Regrid PSL",
@@ -1018,7 +1049,7 @@ class OphidiaVorticityFDO(OphidiaTask):
     
         t8 = exp.newTask(name="Export VO",
                     operator="oph_exportnc2",
-                    arguments={"output": self.output_path + "/vo@{source_file+3}"},
+                    arguments={"output": self.output_path + "/vo@{source_file+3}", "force": "yes"},
                     dependencies={t7:'cube'})
     
         t9 = exp.newTask(name="Regrid VO",
