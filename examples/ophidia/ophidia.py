@@ -246,6 +246,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
         self.frags = frags
         self.container = container
         self.measure = measure
+        self.output_path = output_path
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
