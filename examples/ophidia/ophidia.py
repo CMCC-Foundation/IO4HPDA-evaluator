@@ -1102,7 +1102,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
                 n1 = "s" if rthreads > 1 else ""
                 n2 = "are" if rthreads > 1 else "is"
                 print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)", flush = True)
-                time.sleep(5)
+                time.sleep(self.threads - rthreads if self.threads - rthreads > 0 else 1)
                 rthreads = self.client.get_cluster_size()
             print("[*] All the I/O servers are running", flush = True)
         if self.container:
