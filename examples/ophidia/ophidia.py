@@ -436,14 +436,14 @@ class OphidiaAnomalies(OphidiaTask):
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Future data"})
         top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
         tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Past data"})
         tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced past data"},
                 dependencies={tp1:'cube'})
         tfi = exp.newTask(name="Iterate on the months",
                 operator="oph_for",
@@ -455,7 +455,7 @@ class OphidiaAnomalies(OphidiaTask):
                 dependencies={tfi:'cube'})
         tf2 = exp.newTask(name="Reduce past data related to a month",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "clear": "yes", "description": "&month-th month: reduce data"},
+                arguments={"operation": "avg", "clear": "yes", "midnight": "00", "description": "&month-th month: reduce data"},
                 dependencies={tf1:'cube'})
         tfe = exp.newTask(name="End iteration",
                 operator="oph_endfor",
@@ -555,7 +555,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={topg:'input'})
         top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
         self.query[3] = self.past_data
         if self.free_query is not None:
@@ -570,7 +570,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={tpg:'input'})
         tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced past data"},
                 dependencies={tp1:'cube'})
         tfi = exp.newTask(name="Iterate on the months",
                 operator="oph_for",
@@ -582,7 +582,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={tfi:'cube'})
         tf2 = exp.newTask(name="Reduce past data related to a month",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "clear": "yes", "description": "&month-th month: reduce data"},
+                arguments={"operation": "avg", "clear": "yes", "midnight": "00", "description": "&month-th month: reduce data"},
                 dependencies={tf1:'cube'})
         tfe = exp.newTask(name="End iteration",
                 operator="oph_endfor",
