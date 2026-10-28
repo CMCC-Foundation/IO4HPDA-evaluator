@@ -2,11 +2,17 @@
 This class allows to create and writes a full crate directory containing ro-crate-metadata.json
 plus payload files (workflow, helper scripts, provenance and output files).
 
+Error handling:
+    All errors detected by this module are raised as  a WorkflowCrateError.
+    Optional inputs that are not provided are skipped, while inputs that are 
+    provided as invalid will raise an error.
+
 Install the dependency first:
     pip install rocrate roc-validator requests
 """
 
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -19,80 +25,118 @@ from rocrate.model.softwareapplication import SoftwareApplication
 from rocrate.rocrate import ROCrate
 from rocrate_validator import models, services
 
+logger = logging.getLogger(__name__)
+
+PROV_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
+
+
+class WorkflowCrateError(Exception):
+    """Exception for all errors raised while building/handling the workflow crate."""
 
 class WorkflowCrateDemo:
+    @staticmethod
+    def _check_file(file_path):
+        file_path = os.path.abspath(file_path)
+        if not os.path.isfile(file_path):
+            raise WorkflowCrateError(f"File not found: {file_path}")
+        return file_path
+
     def _check_json_file(self, json_path):
-        json_path = os.path.abspath(json_path)
-        if (
-            os.path.exists(json_path)
-            and os.path.isfile(json_path)
-            and self._get_mimetype(json_path) == "application/json"
-        ):
-            return json_path
-        else:
-            print("File does not exists or is not a JSON file")
-            return None
+        json_path = self._check_file(json_path)
+        if self._get_mimetype(json_path) != "application/json":
+            raise WorkflowCrateError(f"File not a JSON: {json_path}")
+        return json_path
 
     @staticmethod
-    def _parse_w3c_prov(prov_path):
-        with open(prov_path, "r") as j:
-            try:
-                contents = json.loads(j.read())
-                activity = contents["activity"]
-                wf_start = wf_end = None
-                for i, (k, v) in enumerate(activity.items()):
-                    start = datetime.strptime(v["prov:startTime"], "%Y-%m-%dT%H:%M:%S")
-                    end = datetime.strptime(v["prov:endTime"], "%Y-%m-%dT%H:%M:%S")
-                    if wf_start is None or start < wf_start:
-                        wf_start = start
-                    if wf_end is None or end > wf_end:
-                        wf_end = end
+    def _load_json(json_path):
+        try:
+            with open(json_path, "r") as j:
+                return json.load(j)
+        except (OSError, json.JSONDecodeError) as e:
+            raise WorkflowCrateError(f"Cannot read JSON from {json_path}: {e}") from e
 
-                    return wf_start, wf_end
-            except ValueError as e:
-                print(e)
-                return None
+    @staticmethod
+    def _as_path_list(paths, path_type):
+        # Accept a single path or a list/tuple of paths
+        if isinstance(paths, str):
+            return [paths]
+        if isinstance(paths, (list, tuple)):
+            return list(paths)
+        raise WorkflowCrateError(
+            f"{path_type} must be a path or a list of paths, got {type(paths).__name__}"
+        )
+
+    @classmethod
+    def _parse_w3c_prov(cls, prov_path):
+        contents = cls._load_json(prov_path)
+        try:
+            activities = list(contents["activity"].values())
+            starts = [
+                datetime.strptime(a["prov:startTime"], PROV_TIME_FORMAT)
+                for a in activities
+            ]
+            ends = [
+                datetime.strptime(a["prov:endTime"], PROV_TIME_FORMAT)
+                for a in activities
+            ]
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise WorkflowCrateError(
+                f"Invalid W3C-PROV file {prov_path}: {e!r}"
+            ) from e
+        if not activities:
+            raise WorkflowCrateError(f"No activities found in {prov_path}")
+
+        return min(starts), max(ends)
 
     # THIS ASSUMES PROVENANCE IS IN W3C-PROV STANDARD
     def _add_provenance(self, prov_path=None, prov_pid=None):
-        if prov_path:
-            prov_path = self._check_json_file(prov_path)
-            if prov_path:
-                prov_file = self.crate.add_file(
-                    prov_path,
-                    dest_path="provenance/provenance.json",
-                    properties={
-                        "name": "W3C PROV-O provenance record for the workflow run",
-                        "description": "Formal provenance description of the workflow execution, expressed in PROV-O",
-                        "encodingFormat": "application/json",
-                        "conformsTo": {"@id": "https://www.w3.org/TR/prov-json/"},
-                    },
-                )
-                if prov_pid:
-                    prov_file["identifier"] = prov_pid
-                start, end = self._parse_w3c_prov(prov_path)
-            else:
-                prov_file = start = end = None
-        else:
-            prov_file = start = end = None
+        if not prov_path:
+            return None, None, None
+
+        prov_path = self._check_json_file(prov_path)
+        start, end = self._parse_w3c_prov(prov_path)
+        prov_file = self.crate.add_file(
+            prov_path,
+            dest_path="provenance/provenance.json",
+            properties={
+                "name": "W3C PROV-O provenance record for the workflow run",
+                "description": "Formal provenance description of the workflow execution, expressed in PROV-O",
+                "encodingFormat": "application/json",
+                "conformsTo": {"@id": "https://www.w3.org/TR/prov-json/"},
+            },
+        )
+        if prov_pid:
+            prov_file["identifier"] = prov_pid
 
         return prov_file, start, end
 
     @staticmethod
-    def _get_dockerhub_info(docker_spec):
+    def _get_dockerhub_info(docker_spec, timeout=10):
         # Parse namespace, repo and tag from docker image
         base_url = "https://hub.docker.com"
         m = re.search(r"([^/]+)/([^/:]+)(?::(.+))?$", docker_spec)
-        namespace, repo, tag = m.group(1), m.group(2), m.group(3)
-        if not tag:
-            tag = "latest"
+        if not m:
+            raise WorkflowCrateError(
+                f"Invalid Docker image spec: {docker_spec!r} (expected namespace/repo[:tag])"
+            )
+        namespace, repo, tag = m.group(1), m.group(2), m.group(3) or "latest"
 
-        repo_info = requests.get(
-            f"https://hub.docker.com/v2/repositories/{namespace}/{repo}/"
-        ).json()
-        tag_info = requests.get(
-            f"https://hub.docker.com/v2/repositories/{namespace}/{repo}/tags/{tag}/"
-        ).json()
+        try:
+            repo_resp = requests.get(
+                f"{base_url}/v2/repositories/{namespace}/{repo}/", timeout=timeout
+            )
+            repo_resp.raise_for_status()
+            tag_resp = requests.get(
+                f"{base_url}/v2/repositories/{namespace}/{repo}/tags/{tag}/",
+                timeout=timeout,
+            )
+            tag_resp.raise_for_status()
+            repo_info = repo_resp.json()
+            tag_info = tag_resp.json()
+        except (requests.RequestException, ValueError) as e:
+            raise WorkflowCrateError(
+                f"Docker Hub lookup failed for {docker_spec}: {e}"
+            ) from e
 
         return {
             "url": f"{base_url}/{namespace}/{repo}:{tag}",
@@ -102,30 +146,30 @@ class WorkflowCrateDemo:
             "digest": tag_info.get("digest"),
         }
 
-    def _add_environment(self, docker_spec=None, license=None):
-        if docker_spec and license:
-            res = self._get_dockerhub_info(docker_spec)
-            docker_image = self.crate.add(
-                SoftwareApplication(
-                    self.crate,
-                    res["url"],
-                    properties={
-                        "@type": "ContainerImage",
-                        "name": res["image_name"],
-                        "tag": res["tag"],
-                        "registry": "docker.io",
-                        "description": res["description"],
-                        "license": {"@id": license.id},
-                        "sha256": res["digest"],
-                        "url": res["url"],
-                        "additionalType": {
-                            "@id": "https://w3id.org/ro/terms/workflow-run#DockerImage"
-                        },
+    def _add_environment(self, docker_spec, license):
+        if not docker_spec or not license:
+            return None
+
+        res = self._get_dockerhub_info(docker_spec)
+        docker_image = self.crate.add(
+            SoftwareApplication(
+                self.crate,
+                res["url"],
+                properties={
+                    "@type": "ContainerImage",
+                    "name": res["image_name"],
+                    "tag": res["tag"],
+                    "registry": "docker.io",
+                    "description": res["description"],
+                    "license": {"@id": license.id},
+                    "sha256": res["digest"],
+                    "url": res["url"],
+                    "additionalType": {
+                        "@id": "https://w3id.org/ro/terms/workflow-run#DockerImage"
                     },
-                )
+                },
             )
-        else:
-            docker_image = None
+        )
 
         return docker_image
 
@@ -147,24 +191,20 @@ class WorkflowCrateDemo:
         )
         return ophidia_wf
 
-    @staticmethod
-    def _parse_ophidia_json(wf_file):
-        with open(wf_file, "r") as j:
-            try:
-                contents = json.loads(j.read())
-                name = contents["name"]
-                abstract = contents["abstract"]
-                args_count = abstract.count("$")
-                args_def = abstract.split("$")[1:]
-                description = abstract.split("$")[0]
-                if len(args_def) != args_count:
-                    print("Error in matching arguments in abstract definition")
-                    return None
-                else:
-                    return args_def, description, name
-            except ValueError as e:
-                print(e)
-                return None
+    @classmethod
+    def _parse_ophidia_json(cls, wf_file):
+        contents = cls._load_json(wf_file)
+        try:
+            name = contents["name"]
+            abstract = contents["abstract"]
+            # Abstract should follow format: "<description>$<arg1 description>$<arg2 description>..."
+            description, *args_def = abstract.split("$")
+        except (KeyError, TypeError, AttributeError) as e:
+            raise WorkflowCrateError(
+                f"Invalid Ophidia workflow file {wf_file}: {e!r}"
+            ) from e
+
+        return args_def, description, name
 
     def _build_input_args(self, args):
         param_list = []
@@ -201,11 +241,8 @@ class WorkflowCrateDemo:
         wf_repo=None,
         wf_commit=None,
     ):
-
         # Check if wf_path exists and it is a json
         wf_path = self._check_json_file(wf_path)
-        if not wf_path:
-            return None, None
 
         # Extract info from Ophidia workflow
         args_def, description, name = self._parse_ophidia_json(wf_path)
@@ -263,10 +300,12 @@ class WorkflowCrateDemo:
         args_list,
         args_val_list,
     ):
-
-        if args_list and args_val_list and len(args_list) != len(args_val_list):
-            print("Error in matching arguments provided with those in the workflow")
-            return None
+        n_params = len(args_list or [])
+        n_values = len(args_val_list or [])
+        if n_params != n_values:
+            raise WorkflowCrateError(
+                f"The workflow defines {n_params} argument(s) but {n_values} value(s) were provided"
+            )
 
         wf_run = self.crate.add(
             ContextEntity(
@@ -286,8 +325,8 @@ class WorkflowCrateDemo:
         if wf_prov:
             wf_run["subjectOf"] = {"@id": wf_prov.id}
         if start and end:
-            wf_run["startTime"] = start.strftime("%Y-%m-%dT%H:%M:%S")
-            wf_run["endTime"] = end.strftime("%Y-%m-%dT%H:%M:%S")
+            wf_run["startTime"] = start.strftime(PROV_TIME_FORMAT)
+            wf_run["endTime"] = end.strftime(PROV_TIME_FORMAT)
         if wf_outputs:
             wf_run["result"] = [{"@id": o.id} for o in wf_outputs]
         if wf_environment:
@@ -323,90 +362,73 @@ class WorkflowCrateDemo:
         mime, _ = mimetypes.guess_type(filename)
         return mime or "application/octet-stream"
 
-    @staticmethod
-    def _check_output_file(output_path):
-        output_path = os.path.abspath(output_path)
-        if os.path.exists(output_path) and os.path.isfile(output_path):
-            return output_path
-        else:
-            print("Output file does not exists:" + output_path)
-            return None
-
     def _add_output_files(self, output_names):
         mimetypes.add_type("application/x-netcdf", ".nc")
 
-        # Check if output name is defined and whether it is a single file or a list of files
-        if output_names:
-            output_files = []
-            out_list = []
-            if isinstance(output_names, str):
-                output_names = [output_names]
+        if not output_names:
+            return None, None
 
-            if isinstance(output_names, (list, tuple)):
-                for i, v in enumerate(output_names):
-                    v = self._check_output_file(v)
-                    if not v:
-                        return None
-                    _, file_name = os.path.split(v)
-                    file_type = self._get_mimetype(v)
-                    # Add Formal parameter and its value
-                    wf_out = self.crate.add(
-                        ContextEntity(
-                            self.crate,
-                            "#out" + str(i + 1),
-                            properties={
-                                "@type": "FormalParameter",
-                                "conformsTo": {
-                                    "@id": "https://bioschemas.org/profiles/FormalParameter/1.0-RELEASE"
-                                },
-                                "name": "out" + str(i + 1),
-                                "position": (i + 1),
-                                "additionalType": "File",
-                                "description": "Result "
-                                + str(i + 1)
-                                + " of the workflow run.",
-                                "encodingFormat": file_type,
-                            },
-                        )
-                    )
-                    out_list.append(wf_out)
-                    of = self.crate.add_file(
-                        v,
-                        dest_path="data/" + file_name,
-                        properties={
-                            "name": file_name,
-                            "description": "Result "
-                            + str(i + 1)
-                            + " of the workflow run.",
-                            "encodingFormat": file_type,
-                            "exampleOfWork": {"@id": wf_out.id},
+        output_names = self._as_path_list(output_names, "Output files")
+        # Validate all paths before adding anything to the crate
+        output_paths = [self._check_file(v) for v in output_names]
+
+        output_files = []
+        out_list = []
+        for i, v in enumerate(output_paths):
+            _, file_name = os.path.split(v)
+            file_type = self._get_mimetype(v)
+            # Add Formal parameter and its value
+            wf_out = self.crate.add(
+                ContextEntity(
+                    self.crate,
+                    "#out" + str(i + 1),
+                    properties={
+                        "@type": "FormalParameter",
+                        "conformsTo": {
+                            "@id": "https://bioschemas.org/profiles/FormalParameter/1.0-RELEASE"
                         },
-                    )
-                    output_files.append(of)
-                    wf_out["workExample"] = {"@id": of.id}
-            else:
-                print("Output file[s] not properly defined")
-                return None
-        else:
-            out_list = output_files = None
+                        "name": "out" + str(i + 1),
+                        "position": (i + 1),
+                        "additionalType": "File",
+                        "description": "Result " + str(i + 1) + " of the workflow run.",
+                        "encodingFormat": file_type,
+                    },
+                )
+            )
+            out_list.append(wf_out)
+            of = self.crate.add_file(
+                v,
+                dest_path="data/" + file_name,
+                properties={
+                    "name": file_name,
+                    "description": "Result " + str(i + 1) + " of the workflow run.",
+                    "encodingFormat": file_type,
+                    "exampleOfWork": {"@id": wf_out.id},
+                },
+            )
+            output_files.append(of)
+            wf_out["workExample"] = {"@id": of.id}
 
         return out_list, output_files
 
     def _add_organization(self, name, url):
-        if name and url:
-            org = self.crate.add(
-                ContextEntity(
-                    self.crate,
-                    url,
-                    properties={
-                        "@type": "Organization",
-                        "name": name,
-                        "url": url,
-                    },
-                )
+        if not name or not url:
+            logger.warning(
+                "Organization ignored: both name and url are required"
             )
-        else:
-            org = None
+            return None
+
+        org = self.crate.add(
+            ContextEntity(
+                self.crate,
+                url,
+                properties={
+                    "@type": "Organization",
+                    "name": name,
+                    "url": url,
+                },
+            )
+        )
 
         return org
 
@@ -438,49 +460,46 @@ class WorkflowCrateDemo:
                 )
             )
         else:
-            print("Language not supported")
+            logger.warning(
+                "Language not supported for file type %s: programmingLanguage not set",
+                file_type,
+            )
             lang = None
 
         return lang
 
     def _add_workflow_scripts(self, wf_scripts, wf_repo, wf_commit, license):
         # Check if wf scripts is defined and whether it is a single file or a list of files
-        if wf_scripts:
-            scripts = []
-            if isinstance(wf_scripts, str):
-                wf_scripts = [wf_scripts]
+        if not wf_scripts:
+            return None
 
-            if isinstance(wf_scripts, (list, tuple)):
-                for i, v in enumerate(wf_scripts):
-                    v = self._check_output_file(v)
-                    if not v:
-                        return None
-                    _, file_name = os.path.split(v)
-                    file_type = self._get_mimetype(v)
-                    lang = self._add_language(file_type)
-                    script = self.crate.add_file(
-                        v,
-                        dest_path="workflow/" + file_name,
-                        properties={
-                            "@type": ["File", "SoftwareSourceCode"],
-                            "name": file_name,
-                            "description": "Script used for the workflow run.",
-                            "encodingFormat": file_type,
-                            "license": {"@id": license.id},
-                        },
-                    )
-                    if lang:
-                        script["programmingLanguage"] = {"@id": lang.id}
-                    if wf_repo:
-                        script["codeRepository"] = wf_repo
-                    if wf_commit:
-                        script["version"] = wf_commit
-                    scripts.append(script)
-            else:
-                print("Script files not properly defined")
-                return None
-        else:
-            scripts = None
+        wf_scripts = self._as_path_list(wf_scripts, "Script files")
+        # Validate all paths before adding anything to the crate
+        script_paths = [self._check_file(v) for v in wf_scripts]
+
+        scripts = []
+        for v in script_paths:
+            _, file_name = os.path.split(v)
+            file_type = self._get_mimetype(v)
+            lang = self._add_language(file_type)
+            script = self.crate.add_file(
+                v,
+                dest_path="workflow/" + file_name,
+                properties={
+                    "@type": ["File", "SoftwareSourceCode"],
+                    "name": file_name,
+                    "description": "Script used for the workflow run.",
+                    "encodingFormat": file_type,
+                    "license": {"@id": license.id},
+                },
+            )
+            if lang:
+                script["programmingLanguage"] = {"@id": lang.id}
+            if wf_repo:
+                script["codeRepository"] = wf_repo
+            if wf_commit:
+                script["version"] = wf_commit
+            scripts.append(script)
 
         return scripts
 
@@ -506,6 +525,11 @@ class WorkflowCrateDemo:
         prov_pid=None,
         output_names=None,
     ):
+        """Build a Workflow Run RO-Crate from the given arguments.
+
+        Raises:
+            WorkflowCrateError: if any input is invalid.
+        """
         # Define ROCrate object
         new_crate = cls(ROCrate(version="1.3"))
 
@@ -609,9 +633,6 @@ class WorkflowCrateDemo:
             wf_file, gpl3, output_list, script_files, docker_image, wf_repo, wf_commit
         )
 
-        if not workflow:
-            return
-
         # Define workflow run and argument values
         run = new_crate._workflow_run(
             workflow,
@@ -625,9 +646,6 @@ class WorkflowCrateDemo:
             param_list,
             args_val,
         )
-
-        if not run:
-            return
 
         new_crate.crate.root_dataset["mainEntity"] = {"@id": workflow.id}
         new_crate.crate.root_dataset["mentions"] = {"@id": run.id}
@@ -644,39 +662,66 @@ class WorkflowCrateDemo:
 
     @classmethod
     def from_file(cls, rocrate_path):
-        return cls(ROCrate(rocrate_path))
+        """Load an existing RO-Crate (directory or zip).
+
+        Raises:
+            WorkflowCrateError: if the crate cannot be loaded.
+        """
+        try:
+            return cls(ROCrate(rocrate_path))
+        except (OSError, ValueError, KeyError) as e:
+            raise WorkflowCrateError(f"Cannot load RO-Crate from {rocrate_path}: {e}") from e
 
     def write_crate(self, rocrate_path="test-crate", compressed=False):
-        # Check path and create ROcrate path
+        """Write the crate to a directory, or to <rocrate_path>.zip if compressed.
+
+        Raises:
+            WorkflowCrateError: if rocrate_path points to an existing file or if writing fails.
+        """
         full_path = os.path.abspath(rocrate_path)
         if os.path.isfile(full_path):
-            print("Error the rocrate path is not valid")
-            return
-        os.makedirs(full_path, exist_ok=True)
+            raise WorkflowCrateError(
+                f"Crate path is an existing file: {full_path}"
+            )
 
-        if compressed:
-            self.crate.write_zip(full_path + ".zip")
-            print("Crate written to: " + full_path + ".zip")
-        else:
-            self.crate.write(full_path)
-            print(f"Crate written to: {full_path}")
-        print(
-            f"Metadata file:    {os.path.abspath(os.path.join(rocrate_path, 'ro-crate-metadata.json'))}"
-        )
+        try:
+            if compressed:
+                zip_path = full_path + ".zip"
+                self.crate.write_zip(zip_path)
+                logger.info("Crate written to: %s", zip_path)
+            else:
+                os.makedirs(full_path, exist_ok=True)
+                self.crate.write(full_path)
+                logger.info("Crate written to: %s", full_path)
+                logger.info(
+                    "Metadata file:    %s",
+                    os.path.join(full_path, "ro-crate-metadata.json"),
+                )
+        except OSError as e:
+            raise WorkflowCrateError(f"Cannot write crate to {full_path}: {e}") from e
 
     def show_all_entities(self):
+        """Print the whole list of entities in crate."""
         for e in self.crate.get_entities():
             print(e.id, e.type)
 
     def show_entity(self, entity_id):
-        e = self.crate.dereference(entity_id)
-        print(e.properties())
+        """Print info about a specific entity in the crate."""
+        print(self.get_entity(entity_id))
 
     def get_entity(self, entity_id):
+        """Return the properties of an entity.
+
+        Raises:
+            WorkflowCrateError: if entity_id is not in the crate.
+        """
         e = self.crate.dereference(entity_id)
+        if e is None:
+            raise WorkflowCrateError(f"Entity not found in crate: {entity_id}")
         return e.properties()
 
     def show_environment(self):
+        """Print info about the container used for the workflow, if defined."""
         for e in self.crate.get_entities():
             if e.type == "ContainerImage":
                 if e.url:
@@ -684,18 +729,31 @@ class WorkflowCrateDemo:
                 else:
                     print("No Docker image URL defined in RO-Crate")
                 return
+        print("No Docker image defined in RO-Crate")
 
     @staticmethod
     def validate(path):
+        """Validate a crate against RO-Crate 1.3 profile.
+
+        Returns:
+            True if the crate is valid, False otherwise.
+
+        Raises:
+            WorkflowCrateError: if the metadata file is missing or unreadable.
+        """
         # First check JSON
-        filename = path + "/ro-crate-metadata.json"
-        with open(filename) as file:
-            try:
-                _ = json.load(file)
-                print("RO-Crate Metadata JSON is valid")
-            except json.decoder.JSONDecodeError:
-                print("RO-Crate Metadata JSON is invalid")
-                return False
+        filename = os.path.join(path, "ro-crate-metadata.json")
+        if not os.path.isfile(filename):
+            raise WorkflowCrateError(f"Metadata file not found: {filename}")
+        try:
+            with open(filename) as file:
+                json.load(file)
+        except json.JSONDecodeError as e:
+            logger.warning("RO-Crate Metadata JSON is invalid: %s", e)
+            return False
+        except OSError as e:
+            raise WorkflowCrateError(f"Cannot read {filename}: {e}") from e
+        logger.info("RO-Crate Metadata JSON is valid")
 
         settings = services.ValidationSettings(
             rocrate_uri=path,
@@ -709,13 +767,16 @@ class WorkflowCrateDemo:
 
         # Check if the validation was successful
         if not result.has_issues():
-            print("RO-Crate is valid!")
+            logger.info("RO-Crate is valid!")
             return True
-        else:
-            print("RO-Crate is invalid!")
-            for issue in result.get_issues():
-                # Every issue object has a reference to the check that failed, the severity of the issue, and a message describing the issue.
-                print(
-                    f'Detected issue of severity {issue.severity.name} with check "{issue.check.identifier}": {issue.message}'
-                )
-            return False
+
+        logger.warning("RO-Crate is invalid!")
+        for issue in result.get_issues():
+            # Every issue object has a reference to the check that failed, the severity of the issue, and a message describing the issue.
+            logger.warning(
+                'Detected issue of severity %s with check "%s": %s',
+                issue.severity.name,
+                issue.check.identifier,
+                issue.message,
+            )
+        return False
