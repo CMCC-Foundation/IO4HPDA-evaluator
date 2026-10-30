@@ -69,7 +69,10 @@ class OphidiaTask(IO4HPDATask):
             self.workflow.submit(*(self.experiment_args.split()), exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
         if self.task_output or self.build_provenance:
-            workflow_status = self.workflow.monitor(iterative = False, display = False)
+            try:
+                workflow_status = self.workflow.monitor(iterative = False, display = False)
+            except:
+                workflow_status = "OPH_STATUS_UNKNOWN"
             if workflow_status != "OPH_STATUS_COMPLETED":
                 print(f"[+] Workflow is failed (exit status is {workflow_status})", flush = True)
                 return None
