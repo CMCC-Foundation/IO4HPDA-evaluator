@@ -1,0 +1,67 @@
+# Run from examples/dask:  ../../IO4HPDA/.venv/bin/python dask_compression_workflow.py [compression_fdo.toml]
+#
+# CMIP6 tasmin discovered through FDO (same query as fdo.toml). A time window of it is
+# compressed with SZ3 into NetCDF and Zarr v2, and made safe with xarray-safeguards: every value
+# keeps its first `decimals` decimal digits (what comes after is discarded) and stays on the same
+# side of `threshold`. The loader opens only the first asset (max_items = 1, 2015-2039), so the
+# window cannot reach past it.
+#
+# Each format gets three files: tasmin_lossless (reference), tasmin_sz3 (SZ3 stream) and
+# tasmin_sz3_sg (the safeguards correction). The tropical nights are counted afterwards, on these
+# files, by tropical_night_compressed.toml (run with dask_workflow.py).
+#
+# Needs the optional extra:  pip install -e "IO4HPDA[lossy_compression]"
+
+[global_config]
+
+[global_config.output]
+    csv = "experiment/results_compression_fdo.csv"
+
+[global_config.task]
+    class = "LossyCompressionTask"
+    name = "LossyCompression"
+    [global_config.task.kwargs]
+        variable = "tasmin"
+        threshold = 20.0                        # degC, converted to K when the units are K
+        time_window = "2015-01-01:2100-12-31"   # inclusive; must be a multiple of time_chunk
+        time_chunk = 73                         # the window length must be a multiple of it (no padded edge chunk)
+        decimals = 2                            # decimal digits kept: 2 -> the value rounded to 0.01 K is unchanged
+        eb = 0.1                                # SZ3 absolute tolerance (same units as the variable); the safeguards
+                                                # enforce the rounding. Omit for 0.5 * 10^-decimals (= 0.005 here)
+        output_dir = "experiment/compression_eb0.1"
+
+[global_config.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [global_config.environment.kwargs]
+        cores = 4
+        local = true
+        memory_limit = "8G"
+        nodes = 1
+        local_directory = './dask_temp'
+
+[global_config.dataset]
+    chunk_layout = "native"
+    chunk_size = "N/A"
+    chunk_number = "N/A"
+    [global_config.dataset.loader]
+        class = "DaskFDODataLoader"
+        name = "FDODataLoader"
+        engine = "netcdf4"
+        catalog = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae"
+        collection = "cmip6"
+        filetype = "nc"
+        institution = "CMCC"
+        model = "CMCC-ESM2"
+        experiment = "ssp245"
+        variable = "tasmin"
+        frequency = "day"
+        max_items = 1            # first asset only (2015-2039), which holds the window; the
+                                 # download still fetches every asset of the item (~3.7 GB)
+
+[[configs]]
+[configs.dataset]
+    format = "NetCDF v4 + Zarr v2 (FDO download, SZ3)"
+    [configs.dataset.loader]
+        access = "download"
+        download_path = "experiment/fdo"
