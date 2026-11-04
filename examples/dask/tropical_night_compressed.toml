@@ -1,0 +1,162 @@
+# Run from examples/dask:  ../../IO4HPDA/.venv/bin/python dask_workflow.py
+#
+# Tropical nights on the stores written by dask_compression_workflow.py (compression_fdo.toml):
+# lossless against SZ3, for Zarr v2 and for NetCDF, and for SZ3 both as it decodes ("SZ3") and
+# with the safeguards correction applied ("SZ3 safeguarded", which is what carries the guarantee).
+#
+# Zarr runs on a thread scheduler (threads = 8): the Sz3 codec cannot be pickled to the worker
+# processes of DaskEnv. NetCDF runs on the worker processes (no `threads`), except the safeguarded
+# one: the Safeguards object cannot be unpickled by the workers, so the NetCDF entries are repeated
+# on threads, where HDF5 reads are serialized by a lock. Compare lossless with SZ3 only between
+# entries that use the same scheduler, and not Zarr with NetCDF.
+
+[global_config]
+
+[global_config.output]
+    csv = "experiment/results_compression_tropical_night.csv"
+[global_config.task]
+    [global_config.task.kwargs]
+        variable = "tasmin"
+
+[[configs]]
+[configs.task]
+    class = "TropicalTaskCompressed"
+    name = "TropicalNight Zarr lossless"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'experiment/compression/tasmin_lossless.zarr'
+    format = "Zarr v2"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoaded"
+        engine = 'zarr'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTaskCompressed"
+    name = "TropicalNight Zarr SZ3"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'experiment/compression/tasmin_sz3.zarr'
+    format = "Zarr v2"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'zarr'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTaskCompressed"
+    name = "TropicalNight Zarr SZ3 safeguarded"
+    [configs.task.kwargs]
+        threads = 8
+        safeguarded = true
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'experiment/compression/tasmin_sz3.zarr'
+    format = "Zarr v2"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'zarr'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTaskCompressed"
+    name = "TropicalNight Netcdf Lossless (threads)"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'experiment/compression/tasmin_lossless.nc'
+    format = "NetCDF v4"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'h5netcdf'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTaskCompressed"
+    name = "TropicalNight Netcdf SZ3 (threads)"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'experiment/compression/tasmin_sz3.nc'
+    format = "NetCDF v4"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'h5netcdf'
+
+[[configs]]
+[configs.task]
+    class = "TropicalTaskCompressed"
+    name = "TropicalNight Netcdf SZ3 safeguarded (threads)"
+    [configs.task.kwargs]
+        threads = 8
+        safeguarded = true
+[configs.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [configs.environment.kwargs]
+        cores = 8
+        local = true
+        memory_limit = "32G"
+        nodes = 1
+        local_directory = './dask_temp'
+[configs.dataset]
+    path = 'experiment/compression/tasmin_sz3.nc'
+    format = "NetCDF v4"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = 'h5netcdf'

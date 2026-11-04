@@ -27,7 +27,8 @@ dask = [
     "zarr",
     "netCDF4",
     "h5netcdf",
-    "dask_jobqueue"
+    "h5py",
+    "dask_jobqueue",
 ]
 # xesmf needs ESMF/esmpy, which are not installable from PyPI alone (esmpy is
 # conda-only): this extra documents the requirement and is meant to be installed
@@ -35,6 +36,14 @@ dask = [
 vorticity = [
     "xesmf",
     "scipy"
+]
+
+# xarray-safeguards needs Python >= 3.11. numcodecs-wasm-sz3 provides the SZ3 codec for
+# Zarr v2; h5py + hdf5plugin provide the SZ3 HDF5 filter that h5netcdf uses for NetCDF.
+lossy_compression = [
+    "xarray-safeguards==0.1.0rc3",
+    "numcodecs-wasm-sz3==0.8.4",
+    "hdf5plugin"
 ]
 
 [tool.setuptools.packages.find]
