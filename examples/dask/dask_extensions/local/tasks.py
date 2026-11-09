@@ -29,3 +29,21 @@ class TropicalTask(IO4HPDATask):
         tn_year = tropical_nights.resample(time="1YE").sum()
         tn_year.compute()
 
+class TemporalResamplingTask(IO4HPDATask):
+
+    def __init__(self, name, dataloader, **kwargs):
+        super().__init__(name, dataloader)
+
+    def run(self):
+        ds = self.dataloader.data
+        ds.resample(time='1YE').mean(dim='time').compute()
+
+
+class SpatialResamplingTask(IO4HPDATask):
+
+    def __init__(self, name, dataloader, **kwargs):
+        super().__init__(name, dataloader)
+
+    def run(self):
+        ds = self.dataloader.data
+        ds.mean(dim=['lat', 'lon']).compute()

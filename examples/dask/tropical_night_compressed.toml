@@ -73,6 +73,7 @@
     [configs.task.kwargs]
         threads = 8
         safeguarded = true
+        correction = 'experiment/compression/tasmin_sz3_sg.zarr'
 [configs.environment]
     class = "DaskEnv"
     name = "Xarray"
@@ -144,6 +145,7 @@
     [configs.task.kwargs]
         threads = 8
         safeguarded = true
+        correction = 'experiment/compression/tasmin_sz3_sg.nc'
 [configs.environment]
     class = "DaskEnv"
     name = "Xarray"
