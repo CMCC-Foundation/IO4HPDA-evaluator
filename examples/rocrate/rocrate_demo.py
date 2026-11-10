@@ -25,10 +25,11 @@ from rocrate.model.softwareapplication import SoftwareApplication
 from rocrate.rocrate import ROCrate
 from rocrate_validator import models, services
 
+from spdx_license_list import LICENSES
+
 logger = logging.getLogger(__name__)
 
 PROV_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
-
 
 class WorkflowCrateError(Exception):
     """Exception for all errors raised while building/handling the workflow crate."""
@@ -432,6 +433,25 @@ class WorkflowCrateDemo:
 
         return org
 
+    def _add_license(self, license_id):
+        try:
+            license = LICENSES[license_id]
+            license_entity = self.crate.add(ContextEntity(
+                self.crate, 
+                f"https://spdx.org/licenses/{spdx_id}.html",
+                properties={
+                    "@type": "CreativeWork",
+                    "description": license.name,
+                    "name": license_id,
+                },
+            ))
+            return license_entity 
+        except (KeyError) as e:
+            raise WorkflowCrateError(
+                f"Invalid license id {license_id}: {e}"
+            ) from e
+
+
     def _add_language(self, file_type):
         # Define default language entities for script
         # Only supports Python or Bash scripts (versions are fixed for the demo)
@@ -514,6 +534,7 @@ class WorkflowCrateDemo:
         rocrate_keyword,
         rocrate_pid,
         wf_file,
+        rocrate_license_id="CC-BY-4.0", 
         org_name=None,
         org_url=None,
         wf_repo=None,
@@ -524,38 +545,29 @@ class WorkflowCrateDemo:
         prov_filename=None,
         prov_pid=None,
         output_names=None,
+        hpda_application="Ophidia"
     ):
         """Build a Workflow Run RO-Crate from the given arguments.
 
         Raises:
             WorkflowCrateError: if any input is invalid.
         """
+
+        # Define default license entities (fixed for the demonstrator)
+        if hpda_application == "ophidia":
+            code_license_id = "GPL-3.0-only"
+        elif hpda_application == "xarray":
+            code_license_id = "GPL-3.0-only"
+        else:
+            raise WorkflowCrateError(
+                f"HPDA application type not supported: {hpda_application}"
+            )
+
         # Define ROCrate object
         new_crate = cls(ROCrate(version="1.3"))
 
-        # Define default license entities (fixed for the demonstrator)
-        cc_by = new_crate.crate.add(
-            ContextEntity(
-                new_crate.crate,
-                "https://creativecommons.org/licenses/by/4.0/",
-                properties={
-                    "@type": "CreativeWork",
-                    "name": "CC BY 4.0",
-                    "description": "Creative Commons Attribution 4.0 International License.",
-                },
-            )
-        )
-        gpl3 = new_crate.crate.add(
-            ContextEntity(
-                new_crate.crate,
-                "https://spdx.org/licenses/GPL-3.0-only.html",
-                properties={
-                    "@type": "CreativeWork",
-                    "name": "GPL-3.0-only",
-                    "description": "GNU General Public License v3.0 only.",
-                },
-            )
-        )
+        code_license = new_crate._add_license(code_license_id)
+        rocrate_license = new_crate._add_license(rocrate_license_id)
 
         # Fixed entities for Workflow run RO Crate
         schemas = []
@@ -606,7 +618,7 @@ class WorkflowCrateDemo:
         new_crate.crate.name = rocrate_name
         new_crate.crate.description = rocrate_description
         new_crate.crate.datePublished = datetime.now().strftime("%Y-%m-%d")
-        new_crate.crate.license = cc_by
+        new_crate.crate.license = rocrate_license
         new_crate.crate.root_dataset["identifier"] = rocrate_pid
         new_crate.crate.root_dataset["keywords"] = rocrate_keyword
         new_crate.crate.root_dataset["conformsTo"] = [{"@id": s.id} for s in schemas]
@@ -614,13 +626,13 @@ class WorkflowCrateDemo:
         if org:
             new_crate.crate.root_dataset["publisher"] = {"@id": org.id}
 
-        # Include helper scripts if defined for the workflow (license fixed to GPLv3 for the demonstrator)
+        # Include helper scripts if defined for the workflow (license fixed to same as code for the demonstrator)
         script_files = new_crate._add_workflow_scripts(
-            wf_scripts, wf_repo, wf_commit, gpl3
+            wf_scripts, wf_repo, wf_commit, code_license
         )
 
         # Include the Docker image from the workflow run
-        docker_image = new_crate._add_environment(env, gpl3)
+        docker_image = new_crate._add_environment(env, code_license)
 
         # Include the provenance record from the workflow run
         prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid)
@@ -630,7 +642,7 @@ class WorkflowCrateDemo:
 
         # Define Ophidia workflow and arguments
         workflow, param_list = new_crate._setup_oph_workflow(
-            wf_file, gpl3, output_list, script_files, docker_image, wf_repo, wf_commit
+            wf_file, code_license, output_list, script_files, docker_image, wf_repo, wf_commit
         )
 
         # Define workflow run and argument values
