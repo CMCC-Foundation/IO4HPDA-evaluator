@@ -103,7 +103,7 @@ class WorkflowCrateDemo:
                 "name": "W3C PROV-O provenance record for the workflow run",
                 "description": "Formal provenance description of the workflow execution, expressed in PROV-O",
                 "encodingFormat": "application/json",
-                "conformsTo": {"@id": "https://www.w3.org/TR/prov-json/"},
+                "conformsTo": {"@id": "https://www.w3.org/TR/prov-o/"},
             },
         )
         if prov_pid:
@@ -438,7 +438,7 @@ class WorkflowCrateDemo:
             license = LICENSES[license_id]
             license_entity = self.crate.add(ContextEntity(
                 self.crate, 
-                f"https://spdx.org/licenses/{spdx_id}.html",
+                f"https://spdx.org/licenses/{license_id}.html",
                 properties={
                     "@type": "CreativeWork",
                     "description": license.name,
@@ -545,7 +545,7 @@ class WorkflowCrateDemo:
         prov_filename=None,
         prov_pid=None,
         output_names=None,
-        hpda_application="Ophidia"
+        hpda_application="ophidia"
     ):
         """Build a Workflow Run RO-Crate from the given arguments.
 
