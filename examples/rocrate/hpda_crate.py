@@ -1,6 +1,7 @@
 """
-This class allows to create and writes a full crate directory containing ro-crate-metadata.json
-plus payload files (workflow, helper scripts, provenance and output files).
+This module allows to create and write a full crate directory containing ro-crate-metadata.json
+plus payload files (workflow or process script, helper scripts, configuration, provenance
+and output files).
 
 Crates can be built for:
     - HPDA workflows (Workflow Run Crate) with HPDACrateDemo.from_args_workflow
@@ -13,7 +14,7 @@ Error handling:
     Non-blocking issues (e.g. ignored arguments) are reported as warnings
     through the module logger.
 
-Install the dependency first:
+Install the dependencies first:
     pip install rocrate roc-validator requests spdx_license_list
 """
 
@@ -22,8 +23,8 @@ import logging
 import mimetypes
 import os
 import re
-from datetime import datetime
 import shlex
+from datetime import datetime
 
 import requests
 from rocrate.model.computerlanguage import ComputerLanguage
@@ -31,10 +32,12 @@ from rocrate.model.contextentity import ContextEntity
 from rocrate.model.softwareapplication import SoftwareApplication
 from rocrate.rocrate import ROCrate
 from rocrate_validator import models, services
-
 from spdx_license_list import LICENSES
 
 logger = logging.getLogger(__name__)
+
+# Register MIME types not known by default (used by _get_mimetype)
+mimetypes.add_type("application/x-netcdf", ".nc")
 
 PROV_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
@@ -44,7 +47,7 @@ WORKFLOW_APPLICATIONS = {"ophidia": "GPL-3.0-only"}
 PROCESS_APPLICATIONS = {"xarray": "GPL-3.0-only"}
 
 class HPDACrateError(Exception):
-    """Exception for all errors raised while building/handling the workflow crate."""
+    """Exception for all errors raised while building/handling the HPDA crate."""
 
 class HPDACrateDemo:
     # ---- Public API ----
@@ -101,10 +104,10 @@ class HPDACrateDemo:
         )
 
         # Define Ophidia workflow and arguments
-        workflow, param_list = new_crate._setup_oph_workflow(
+        workflow, param_list = new_crate._add_ophidia_workflow(
             wf_file,
             entities["code_license"],
-            entities["output_list"],
+            entities["output_params"],
             entities["script_files"],
             entities["docker_image"],
             wf_repo,
@@ -112,7 +115,7 @@ class HPDACrateDemo:
         )
 
         # Define workflow run and argument values
-        run = new_crate._workflow_run(
+        run = new_crate._add_workflow_run(
             workflow,
             entities["docker_image"],
             entities["prov_file"],
@@ -194,7 +197,7 @@ class HPDACrateDemo:
         )
 
         # Define Xarray application
-        process = new_crate._setup_xarray_process(
+        process = new_crate._add_xarray_process(
             process_file,
             entities["code_license"],
             entities["script_files"],
@@ -206,7 +209,7 @@ class HPDACrateDemo:
         )
 
         # Define process run and argument values
-        run = new_crate._process_run(
+        run = new_crate._add_process_run(
             process,
             entities["docker_image"],
             entities["prov_file"],
@@ -342,7 +345,7 @@ class HPDACrateDemo:
         return e.properties()
 
     def show_environment(self):
-        """Print info about the container used for the workflow, if defined."""
+        """Print info about the container used for the workflow/process run, if defined."""
         for e in self.crate.get_entities():
             if e.type == "ContainerImage":
                 if e.url:
@@ -361,9 +364,10 @@ class HPDACrateDemo:
             raise HPDACrateError(f"File not found: {file_path}")
         return file_path
 
-    def _check_json_file(self, json_path):
-        json_path = self._check_file(json_path)
-        if self._get_mimetype(json_path) != "application/json":
+    @classmethod
+    def _check_json_file(cls, json_path):
+        json_path = cls._check_file(json_path)
+        if cls._get_mimetype(json_path) != "application/json":
             raise HPDACrateError(f"File not a JSON: {json_path}")
         return json_path
 
@@ -390,6 +394,20 @@ class HPDACrateDemo:
     def _get_mimetype(filename):
         mime, _ = mimetypes.guess_type(filename)
         return mime or "application/octet-stream"
+
+    def _add_crate_file(self, source_path, dest_path, properties):
+        """Add a file to the crate. If fails if dest_path is already used by another file.
+
+        Raises:
+            HPDACrateError: if an entity with the same dest_path already exists in the crate.
+        """
+        existing = self.crate.dereference(dest_path)
+        if existing is not None:
+            existing_source = getattr(existing, "source", None) or existing.id
+            raise HPDACrateError(
+                f"Cannot add {source_path} as {dest_path}: path already used by {existing_source}"
+            )
+        return self.crate.add_file(source_path, dest_path=dest_path, properties=properties)
 
     # ---- Generic entity builders ----
 
@@ -433,7 +451,11 @@ class HPDACrateDemo:
         code_license = new_crate._add_license(code_license_id)
         rocrate_license = new_crate._add_license(rocrate_license_id)
 
-        schemas = new_crate._add_profile(rocrate_profile)
+        profiles = new_crate._add_profiles(rocrate_profile)
+
+        # Kind of run, used in the descriptions of the run-related entities
+        # (profile already validated by _add_profiles)
+        run_type = {"workflow-run-crate": "workflow", "process-run-crate": "process"}[rocrate_profile]
 
         # Add organization
         org = new_crate._add_organization(org_name, org_url)
@@ -445,24 +467,24 @@ class HPDACrateDemo:
         new_crate.crate.license = rocrate_license
         new_crate.crate.root_dataset["identifier"] = rocrate_pid
         new_crate.crate.root_dataset["keywords"] = rocrate_keyword
-        new_crate.crate.root_dataset["conformsTo"] = [{"@id": s.id} for s in schemas]
+        new_crate.crate.root_dataset["conformsTo"] = [{"@id": s.id} for s in profiles]
 
         if org:
             new_crate.crate.root_dataset["publisher"] = {"@id": org.id}
 
         # Include helper scripts if defined for the workflow/process (license fixed to same as code for the demonstrator)
         script_files = new_crate._add_helper_scripts(
-            helper_scripts, scripts_repo, scripts_commit, code_license
+            helper_scripts, scripts_repo, scripts_commit, code_license, run_type
         )
 
         # Include the Docker image from the run
         docker_image = new_crate._add_environment(env, code_license)
 
         # Include the provenance record from the run
-        prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid) # TODO CHECK PROV FOR XARRAY
+        prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid, run_type) # TODO CHECK PROV FOR XARRAY
 
         # Include output data from the run
-        output_list, output_files = new_crate._add_output_files(output_names)
+        output_params, output_files = new_crate._add_outputs(output_names, run_type)
 
         return new_crate, {
             "code_license": code_license,
@@ -470,13 +492,13 @@ class HPDACrateDemo:
             "script_files": script_files,
             "docker_image": docker_image,
             "prov_file": prov_file,
-            "output_list": output_list,
+            "output_params": output_params,
             "output_files": output_files,
         }, start, end
 
     def _add_license(self, license_id):
         try:
-            license = LICENSES[license_id]
+            spdx_license = LICENSES[license_id]
         except KeyError as e:
             raise HPDACrateError(
                 f"Invalid SPDX license id: {license_id!r}"
@@ -487,18 +509,18 @@ class HPDACrateDemo:
             f"https://spdx.org/licenses/{license_id}.html",
             properties={
                 "@type": "CreativeWork",
-                "description": license.name,
+                "description": spdx_license.name,
                 "name": license_id,
             },
         ))
         return license_entity
 
-    def _add_profile(self, profile):
-        schemas = []
+    def _add_profiles(self, profile):
+        profiles = []
 
         if profile == "workflow-run-crate":
             # Fixed entities for Workflow run RO Crate
-            schemas.append(
+            profiles.append(
                 self.crate.add(
                     ContextEntity(
                         self.crate,
@@ -511,7 +533,7 @@ class HPDACrateDemo:
                     )
                 )
             )
-            schemas.append(
+            profiles.append(
                 self.crate.add(
                     ContextEntity(
                         self.crate,
@@ -524,7 +546,7 @@ class HPDACrateDemo:
                     )
                 )
             )
-            schemas.append(
+            profiles.append(
                 self.crate.add(
                     ContextEntity(
                         self.crate,
@@ -539,7 +561,7 @@ class HPDACrateDemo:
             )
         elif profile == "process-run-crate":
             # Fixed entities for Process run RO Crate
-            schemas.append(
+            profiles.append(
                 self.crate.add(
                     ContextEntity(
                         self.crate,
@@ -555,7 +577,7 @@ class HPDACrateDemo:
         else:
             raise HPDACrateError(f"RO-Crate profile not supported: {profile}")
 
-        return schemas
+        return profiles
 
     def _add_organization(self, name, url):
         if not name and not url:
@@ -579,10 +601,10 @@ class HPDACrateDemo:
 
         return org
 
-    def _add_language(self, file_type):
+    def _add_language(self, mime_type):
         # Define default language entities for script
         # Only supports Python or Bash scripts (versions are fixed for the demo)
-        if file_type == "text/x-python":
+        if mime_type == "text/x-python":
             lang = self.crate.add(
                 ComputerLanguage(
                     self.crate,
@@ -594,7 +616,7 @@ class HPDACrateDemo:
                     },
                 )
             )
-        elif file_type == "application/x-sh":
+        elif mime_type == "application/x-sh":
             lang = self.crate.add(
                 ComputerLanguage(
                     self.crate,
@@ -609,7 +631,7 @@ class HPDACrateDemo:
         else:
             logger.warning(
                 "Language not supported for file type %s: programmingLanguage not set",
-                file_type,
+                mime_type,
             )
             lang = None
 
@@ -651,7 +673,7 @@ class HPDACrateDemo:
             "digest": tag_info.get("digest"),
         }
 
-    def _add_environment(self, docker_spec, license):
+    def _add_environment(self, docker_spec, code_license):
         if not docker_spec:
             return None
 
@@ -666,7 +688,7 @@ class HPDACrateDemo:
                     "tag": res["tag"],
                     "registry": "docker.io",
                     "description": res["description"],
-                    "license": {"@id": license.id},
+                    "license": {"@id": code_license.id},
                     "sha256": res["digest"],
                     "url": res["url"],
                     "additionalType": {
@@ -679,7 +701,7 @@ class HPDACrateDemo:
         return docker_image
 
     @classmethod
-    def _parse_w3c_prov(cls, prov_path):
+    def _parse_prov_json(cls, prov_path):
         contents = cls._load_json(prov_path)
         try:
             activities = list(contents["activity"].values())
@@ -693,28 +715,28 @@ class HPDACrateDemo:
             ]
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise HPDACrateError(
-                f"Invalid W3C-PROV file {prov_path}: {e!r}"
+                f"Invalid PROV-JSON file {prov_path}: {e!r}"
             ) from e
         if not activities:
             raise HPDACrateError(f"No activities found in {prov_path}")
 
         return min(starts), max(ends)
 
-    # THIS ASSUMES PROVENANCE IS IN W3C-PROV STANDARD
-    def _add_provenance(self, prov_path=None, prov_pid=None):
+    # THIS ASSUMES PROVENANCE IS SERIALIZED IN W3C PROV-JSON
+    def _add_provenance(self, prov_path, prov_pid, run_type):
         if not prov_path:
             return None, None, None
 
         prov_path = self._check_json_file(prov_path)
-        start, end = self._parse_w3c_prov(prov_path)
-        prov_file = self.crate.add_file(
+        start, end = self._parse_prov_json(prov_path)
+        prov_file = self._add_crate_file(
             prov_path,
             dest_path="provenance/provenance.json",
             properties={
-                "name": "W3C PROV-O provenance record for the workflow run",
-                "description": "Formal provenance description of the workflow execution, expressed in PROV-O",
+                "name": f"W3C PROV-JSON provenance record for the {run_type} run",
+                "description": f"Formal provenance description of the {run_type} execution, serialized in PROV-JSON",
                 "encodingFormat": "application/json",
-                "conformsTo": {"@id": "https://www.w3.org/TR/prov-o/"},
+                "conformsTo": {"@id": "https://www.w3.org/Submission/prov-json/"},
             },
         )
         if prov_pid:
@@ -722,8 +744,8 @@ class HPDACrateDemo:
 
         return prov_file, start, end
 
-    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, license):
-        # Check if wf scripts is defined and whether it is a single file or a list of files
+    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, code_license, run_type):
+        # Check if helper scripts are defined and whether it is a single file or a list of files
         if not helper_scripts:
             return None
 
@@ -734,17 +756,17 @@ class HPDACrateDemo:
         scripts = []
         for v in script_paths:
             _, file_name = os.path.split(v)
-            file_type = self._get_mimetype(v)
-            lang = self._add_language(file_type)
-            script = self.crate.add_file(
+            mime_type = self._get_mimetype(v)
+            lang = self._add_language(mime_type)
+            script = self._add_crate_file(
                 v,
-                dest_path="workflow/" + file_name,
+                dest_path=f"{run_type}/{file_name}",
                 properties={
                     "@type": ["File", "SoftwareSourceCode"],
                     "name": file_name,
-                    "description": "Script used for the workflow run.",
-                    "encodingFormat": file_type,
-                    "license": {"@id": license.id},
+                    "description": f"Script used for the {run_type} run.",
+                    "encodingFormat": mime_type,
+                    "license": {"@id": code_license.id},
                 },
             )
             if lang:
@@ -757,9 +779,7 @@ class HPDACrateDemo:
 
         return scripts
 
-    def _add_output_files(self, output_names):
-        mimetypes.add_type("application/x-netcdf", ".nc")
-
+    def _add_outputs(self, output_names, run_type):
         if not output_names:
             return None, None
 
@@ -767,13 +787,13 @@ class HPDACrateDemo:
         # Validate all paths before adding anything to the crate
         output_paths = [self._check_file(v) for v in output_names]
 
+        output_params = []
         output_files = []
-        out_list = []
-        for i, v in enumerate(output_paths):
-            _, file_name = os.path.split(v)
-            file_type = self._get_mimetype(v)
+        for i, output_path in enumerate(output_paths):
+            _, file_name = os.path.split(output_path)
+            mime_type = self._get_mimetype(output_path)
             # Add Formal parameter and its value
-            wf_out = self.crate.add(
+            output_param = self.crate.add(
                 ContextEntity(
                     self.crate,
                     "#out" + str(i + 1),
@@ -785,31 +805,31 @@ class HPDACrateDemo:
                         "name": "out" + str(i + 1),
                         "position": (i + 1),
                         "additionalType": "File",
-                        "description": "Result " + str(i + 1) + " of the workflow run.",
-                        "encodingFormat": file_type,
+                        "description": f"Result {i + 1} of the {run_type} run.",
+                        "encodingFormat": mime_type,
                     },
                 )
             )
-            out_list.append(wf_out)
-            of = self.crate.add_file(
-                v,
+            output_params.append(output_param)
+            output_file = self._add_crate_file(
+                output_path,
                 dest_path="data/" + file_name,
                 properties={
                     "name": file_name,
-                    "description": "Result " + str(i + 1) + " of the workflow run.",
-                    "encodingFormat": file_type,
-                    "exampleOfWork": {"@id": wf_out.id},
+                    "description": f"Result {i + 1} of the {run_type} run.",
+                    "encodingFormat": mime_type,
+                    "exampleOfWork": {"@id": output_param.id},
                 },
             )
-            output_files.append(of)
-            wf_out["workExample"] = {"@id": of.id}
+            output_files.append(output_file)
+            output_param["workExample"] = {"@id": output_file.id}
 
-        return out_list, output_files
+        return output_params, output_files
 
     # ---- Ophidia workflow (Workflow Run Crate) ----
 
     # FIXED FOR OPHIDIA WORKFLOWS
-    def _ophidia_wf_type(self):
+    def _add_ophidia_wf_language(self):
         ophidia_wf = self.crate.add(
             ComputerLanguage(
                 self.crate,
@@ -841,7 +861,7 @@ class HPDACrateDemo:
 
         return args_def, description, name
 
-    def _build_input_args(self, args):
+    def _add_input_args(self, args):
         param_list = []
         # Add workflow argument
         for i, v in enumerate(args):
@@ -866,11 +886,11 @@ class HPDACrateDemo:
         return param_list
 
     # TODO Add feature to recover additional info about wf from URL
-    def _setup_oph_workflow(
+    def _add_ophidia_workflow(
         self,
         wf_path,
-        license,
-        wf_output_list=None,
+        code_license,
+        wf_output_params=None,
         wf_scripts=None,
         wf_environment=None,
         wf_repo=None,
@@ -883,23 +903,24 @@ class HPDACrateDemo:
         args_def, description, name = self._parse_ophidia_json(wf_path)
 
         # Define Ophidia workflow language (plain JSON DSL)
-        oph_lang = self._ophidia_wf_type()
+        ophidia_lang = self._add_ophidia_wf_language()
 
         # Add the workflow itself
-        workflow = self.crate.add_file(
+        workflow = self._add_crate_file(
             wf_path,
             dest_path="workflow/workflow.json",
             properties={
                 "@type": ["File", "SoftwareSourceCode", "ComputationalWorkflow"],
                 "name": name,
                 "description": description,
-                "license": {"@id": license.id},
+                "license": {"@id": code_license.id},
+                "encodingFormat": "application/json",
                 "conformsTo": {
                     "@id": "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE"
                 },
             },
         )
-        workflow["programmingLanguage"] = {"@id": oph_lang.id}
+        workflow["programmingLanguage"] = {"@id": ophidia_lang.id}
         # if wf_url:
         #    workflow["identifier"] = wf_url
         if wf_repo:
@@ -908,21 +929,21 @@ class HPDACrateDemo:
             workflow["version"] = wf_commit
         if wf_environment:
             workflow["softwareRequirements"] = [{"@id": wf_environment.id}]
-        if wf_output_list:
-            workflow["output"] = [{"@id": o.id} for o in wf_output_list] # FIX ISSUE: IT SHOULD MENTION OUTPUT PARAMS NAME, NOT VALUES
+        if wf_output_params:
+            workflow["output"] = [{"@id": o.id} for o in wf_output_params]
         if wf_scripts:
             workflow["hasPart"] = [{"@id": s.id} for s in wf_scripts]
 
         # If arguments are defined in the abstract of the workflow
         if args_def:
-            param_list = self._build_input_args(args_def)
+            param_list = self._add_input_args(args_def)
             workflow["input"] = [{"@id": p.id} for p in param_list]
         else:
             param_list = None
 
         return workflow, param_list
 
-    def _workflow_run(
+    def _add_workflow_run(
         self,
         workflow,
         wf_environment,
@@ -995,10 +1016,10 @@ class HPDACrateDemo:
     # ---- Xarray process (Process Run Crate) ----
 
     # TODO Improve extraction of info from script
-    def _setup_xarray_process(
+    def _add_xarray_process(
         self,
         process_path,
-        license,
+        code_license,
         process_scripts=None,
         process_environment=None,
         process_repo=None,
@@ -1008,25 +1029,26 @@ class HPDACrateDemo:
     ):
         # Check if process_path exists and it is a Python script
         xarray_script = self._check_file(process_path)
-        file_type = self._get_mimetype(xarray_script)
-        if file_type != "text/x-python":
+        mime_type = self._get_mimetype(xarray_script)
+        if mime_type != "text/x-python":
             raise HPDACrateError(
                 f"Process script must be a Python file: {xarray_script}"
             )
 
         # Define Xarray language (simple python)
         _, file_name = os.path.split(xarray_script)
-        xarray_lang = self._add_language(file_type)
+        xarray_lang = self._add_language(mime_type)
 
-        # Add the workflow itself
-        process = self.crate.add_file(
+        # Add the process script itself
+        process = self._add_crate_file(
             xarray_script,
             dest_path="process/process.py",
             properties={
                 "@type": ["File", "SoftwareSourceCode"],
                 "name": process_name if process_name else file_name,
                 "description": process_description if process_description else "Script for the process",
-                "license": {"@id": license.id}
+                "encodingFormat": mime_type,
+                "license": {"@id": code_license.id}
             },
         )
         process["programmingLanguage"] = {"@id": xarray_lang.id}
@@ -1041,7 +1063,7 @@ class HPDACrateDemo:
 
         return process
 
-    def _process_run(
+    def _add_process_run(
         self,
         process,
         process_environment,
@@ -1055,7 +1077,7 @@ class HPDACrateDemo:
         end,
     ):
         # Split process command to extract argument, if any
-        # For the PoC we assume someting like python process.py arguments
+        # For the PoC we assume something like: python process.py arguments
         try:
             args = shlex.split(process_command)[2:]
         except (ValueError, AttributeError) as e:
@@ -1097,20 +1119,20 @@ class HPDACrateDemo:
             # Add run-specific configuration file
             config_path = self._check_file(config_file)
             _, file_name = os.path.split(config_path)
-            file_type = self._get_mimetype(config_path)
+            mime_type = self._get_mimetype(config_path)
             if args:
                 logger.warning(
                     "Command line arguments ignored since config_file is provided: %s",
                     args,
                 )
-            config = self.crate.add_file(
+            config = self._add_crate_file(
                 config_path,
                 dest_path="process/" + file_name,
                 properties={
                     "@type": ["File"],
                     "name": file_name,
                     "description": "Configuration for the process run.",
-                    "encodingFormat": file_type,
+                    "encodingFormat": mime_type,
                 },
             )
             proc_run["object"] = {"@id": config.id}
