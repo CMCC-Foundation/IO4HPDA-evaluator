@@ -2,6 +2,10 @@
 This class allows to create and writes a full crate directory containing ro-crate-metadata.json
 plus payload files (workflow, helper scripts, provenance and output files).
 
+Crates can be built for:
+    - HPDA workflows (Workflow Run Crate) with HPDACrateDemo.from_args_workflow
+    - HPDA processes (Process Run Crate) with HPDACrateDemo.from_args_process
+
 Error handling:
     All errors detected by this module are raised as a HPDACrateError.
     Optional inputs that are not provided are skipped, while inputs that are
@@ -33,6 +37,11 @@ from spdx_license_list import LICENSES
 logger = logging.getLogger(__name__)
 
 PROV_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
+
+# Supported HPDA applications, mapped to the license of their code
+# (fixed for the PoC)
+WORKFLOW_APPLICATIONS = {"ophidia": "GPL-3.0-only"}
+PROCESS_APPLICATIONS = {"xarray": "GPL-3.0-only"}
 
 class HPDACrateError(Exception):
     """Exception for all errors raised while building/handling the workflow crate."""
@@ -736,77 +745,46 @@ class HPDACrateDemo:
         self.crate = new_crate
 
     @classmethod
-    def from_args(
+    def _new_crate(
         cls,
+        supported_applications,
+        hpda_application,
+        rocrate_profile,
         rocrate_name,
         rocrate_description,
         rocrate_keyword,
         rocrate_pid,
-        wf_file, # BOTH HPDA WORKFLOW AND PROCESS
-        process_name=None,
-        process_description=None,
-        rocrate_license_id="CC-BY-4.0", 
-        org_name=None,
-        org_url=None,
-        wf_repo=None, # BOTH HPDA WORKFLOW AND PROCESS
-        wf_commit=None, # BOTH HPDA WORKFLOW AND PROCESS
-        helper_scripts=None,
-        scripts_repo=None, 
-        scripts_commit=None,
-        args_val=None,
-        config_file=None,
-        env=None,
-        prov_filename=None,
-        prov_pid=None,
-        output_names=None,
-        process_command=None,
-        hpda_application="ophidia"
+        rocrate_license_id,
+        org_name,
+        org_url,
+        helper_scripts,
+        scripts_repo,
+        scripts_commit,
+        env,
+        prov_filename,
+        prov_pid,
+        output_names,
     ):
-        """Build a Workflow Run RO-Crate from the given arguments.
+        """Create the crate and add the general entities shared by workflow and process runs.
 
-        Raises:
-            HPDACrateError: if any input is invalid.
+        Returns:
+            The crate, a dict with the entities needed for the run, the start and end time
         """
-
-        # Define default license entities and RO-Crate profiles
-        # fixed to Ophidia and Xarray for the PoC
-        if hpda_application == "ophidia":
-            code_license_id = "GPL-3.0-only"
-            rocrate_profile = "workflow-run-crate"
-            ignored_args = {
-                "process_name": process_name,
-                "process_description": process_description,
-                "config_file": config_file,
-                "process_command": process_command,
-            }
-        elif hpda_application == "xarray":
-            code_license_id = "GPL-3.0-only"
-            rocrate_profile = "process-run-crate"
-            if not process_command:
-                raise HPDACrateError(
-                    f"In case of: {hpda_application}, process_command argument must be provided"
-                )
-            ignored_args = {"args_val": args_val}
-        else:
+        if hpda_application not in supported_applications:
             raise HPDACrateError(
-                f"HPDA application type not supported: {hpda_application}"
+                f"HPDA application type not supported: {hpda_application} "
+                f"(supported: {', '.join(supported_applications)})"
             )
-
-        for arg_name, arg_value in ignored_args.items():
-            if arg_value:
-                logger.warning(
-                    "Argument %s is ignored for %s application",
-                    arg_name,
-                    hpda_application,
-                )
+        # Default code license is fixed per application for the PoC
+        code_license_id = supported_applications[hpda_application]
 
         # Define ROCrate object
         new_crate = cls(ROCrate(version="1.3"))
 
         code_license = new_crate._add_license(code_license_id)
         rocrate_license = new_crate._add_license(rocrate_license_id)
-    
-        schemas = new_crate._add_profile(rocrate_profile) 
+
+        schemas = new_crate._add_profile(rocrate_profile)
 
         # Add organization
         org = new_crate._add_organization(org_name, org_url)
@@ -823,68 +801,201 @@ class HPDACrateDemo:
         if org:
             new_crate.crate.root_dataset["publisher"] = {"@id": org.id}
 
-        # Include helper scripts if defined for the workflow/application (license fixed to same as code for the demonstrator)
+        # Include helper scripts if defined for the workflow/process (license fixed to same as code for the demonstrator)
         script_files = new_crate._add_helper_scripts(
             helper_scripts, scripts_repo, scripts_commit, code_license
         )
 
-        # Include the Docker image from the workflow run
+        # Include the Docker image from the run
         docker_image = new_crate._add_environment(env, code_license)
 
-        # Include the provenance record from the workflow run
+        # Include the provenance record from the run
         prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid) # TODO CHECK PROV FOR XARRAY
 
-        # Include output data from the workflow run
+        # Include output data from the run
         output_list, output_files = new_crate._add_output_files(output_names)
 
-        # If HPDA application is a workflow 
-        if rocrate_profile == "workflow-run-crate":
-            # Define Ophidia workflow and arguments
-            workflow, param_list = new_crate._setup_oph_workflow(
-                wf_file, code_license, output_list, script_files, docker_image, wf_repo, wf_commit
-            )
+        return new_crate, {
+            "code_license": code_license,
+            "org": org,
+            "script_files": script_files,
+            "docker_image": docker_image,
+            "prov_file": prov_file,
+            "output_list": output_list,
+            "output_files": output_files,
+        }, start, end
 
-            # Define workflow run and argument values
-            run = new_crate._workflow_run(
-                workflow,
-                docker_image,
-                prov_file,
-                output_files,
-                script_files,
-                org,
-                start,
-                end,
-                param_list,
-                args_val,
-            )
-            # Only needed for Workflow run profile
-            new_crate.crate.root_dataset["mainEntity"] = {"@id": workflow.id} 
-        
-        # If HPDA application is a workflow 
-        elif rocrate_profile == "process-run-crate":
-            # Define Xarray application and arguments
-            process = new_crate._setup_xarray_process(
-                wf_file, code_license, script_files, docker_image, wf_repo, wf_commit, process_name, process_description,
-            )      
-        
-            # Define process run and argument values
-            run = new_crate._process_run(
-                process,
-                docker_image,
-                prov_file,
-                output_files,
-                script_files,
-                config_file,
-                process_command,
-                org,
-                start,
-                end,
-            )
+    @classmethod
+    def from_args_workflow(
+        cls,
+        rocrate_name,
+        rocrate_description,
+        rocrate_keyword,
+        rocrate_pid,
+        wf_file,
+        rocrate_license_id="CC-BY-4.0",
+        org_name=None,
+        org_url=None,
+        wf_repo=None,
+        wf_commit=None,
+        helper_scripts=None,
+        scripts_repo=None,
+        scripts_commit=None,
+        args_val=None,
+        env=None,
+        prov_filename=None,
+        prov_pid=None,
+        output_names=None,
+        hpda_application="ophidia",
+    ):
+        """Build a Workflow Run RO-Crate for an HPDA workflow (currently only Ophidia).
+
+        Raises:
+            HPDACrateError: if any input is invalid.
+        """
+        new_crate, entities, start, end = cls._new_crate(
+            WORKFLOW_APPLICATIONS,
+            hpda_application,
+            "workflow-run-crate",
+            rocrate_name,
+            rocrate_description,
+            rocrate_keyword,
+            rocrate_pid,
+            rocrate_license_id,
+            org_name,
+            org_url,
+            helper_scripts,
+            scripts_repo,
+            scripts_commit,
+            env,
+            prov_filename,
+            prov_pid,
+            output_names,
+        )
+
+        # Define Ophidia workflow and arguments
+        workflow, param_list = new_crate._setup_oph_workflow(
+            wf_file,
+            entities["code_license"],
+            entities["output_list"],
+            entities["script_files"],
+            entities["docker_image"],
+            wf_repo,
+            wf_commit,
+        )
+
+        # Define workflow run and argument values
+        run = new_crate._workflow_run(
+            workflow,
+            entities["docker_image"],
+            entities["prov_file"],
+            entities["output_files"],
+            entities["script_files"],
+            entities["org"],
+            start,
+            end,
+            param_list,
+            args_val,
+        )
+        # Only needed for Workflow run profile
+        new_crate.crate.root_dataset["mainEntity"] = {"@id": workflow.id}
 
         new_crate.crate.root_dataset["mentions"] = {"@id": run.id}
 
-        if prov_file:
-            prov_file["about"] = {"@id": run.id}
+        if entities["prov_file"]:
+            entities["prov_file"]["about"] = {"@id": run.id}
+
+        # Fixed to latest profile (1.3) + workflow run additional terms (for containerImage)
+        new_crate.crate.metadata.extra_contexts = [
+            "https://w3id.org/ro/terms/workflow-run/context"
+        ]
+
+        return new_crate
+
+    @classmethod
+    def from_args_process(
+        cls,
+        rocrate_name,
+        rocrate_description,
+        rocrate_keyword,
+        rocrate_pid,
+        process_file,
+        process_command,
+        process_name=None,
+        process_description=None,
+        rocrate_license_id="CC-BY-4.0",
+        org_name=None,
+        org_url=None,
+        process_repo=None,
+        process_commit=None,
+        helper_scripts=None,
+        scripts_repo=None,
+        scripts_commit=None,
+        config_file=None,
+        env=None,
+        prov_filename=None,
+        prov_pid=None,
+        output_names=None,
+        hpda_application="xarray",
+    ):
+        """Build a Process Run RO-Crate for an HPDA process (currently only Xarray).
+
+        Raises:
+            HPDACrateError: if any input is invalid.
+        """
+        if not process_command:
+            raise HPDACrateError("process_command argument must be provided")
+
+        new_crate, entities, start, end = cls._new_crate(
+            PROCESS_APPLICATIONS,
+            hpda_application,
+            "process-run-crate",
+            rocrate_name,
+            rocrate_description,
+            rocrate_keyword,
+            rocrate_pid,
+            rocrate_license_id,
+            org_name,
+            org_url,
+            helper_scripts,
+            scripts_repo,
+            scripts_commit,
+            env,
+            prov_filename,
+            prov_pid,
+            output_names,
+        )
+
+        # Define Xarray application
+        process = new_crate._setup_xarray_process(
+            process_file,
+            entities["code_license"],
+            entities["script_files"],
+            entities["docker_image"],
+            process_repo,
+            process_commit,
+            process_name,
+            process_description,
+        )
+
+        # Define process run and argument values
+        run = new_crate._process_run(
+            process,
+            entities["docker_image"],
+            entities["prov_file"],
+            entities["output_files"],
+            entities["script_files"],
+            config_file,
+            process_command,
+            entities["org"],
+            start,
+            end,
+        )
+
+        new_crate.crate.root_dataset["mentions"] = {"@id": run.id}
+
+        if entities["prov_file"]:
+            entities["prov_file"]["about"] = {"@id": run.id}
 
         # Fixed to latest profile (1.3) + workflow run additional terms (for containerImage)
         new_crate.crate.metadata.extra_contexts = [
