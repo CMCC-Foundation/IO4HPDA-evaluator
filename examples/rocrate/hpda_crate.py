@@ -1,7 +1,7 @@
 """
 This module allows to create and write a full crate directory containing ro-crate-metadata.json
 plus payload files (workflow or process script, helper scripts, configuration, provenance
-and output files).
+and output files) for a proof-of-concept (PoC) evaluation.
 
 Crates can be built for:
     - HPDA workflows (Workflow Run Crate) with HPDACrateDemo.from_args_workflow
@@ -50,20 +50,35 @@ class HPDACrateError(Exception):
     """Exception for all errors raised while building/handling the HPDA crate."""
 
 class HPDACrateDemo:
+    """Build, load, write and inspect an RO-Crates demonstator describing HPDA workflow/process runs.
+
+    Use from_args_workflow or from_args_process to build a new crate, or
+    from_file to load an existing one. The underlying rocrate.rocrate.ROCrate
+    object is available as the crate attribute.
+    """
+
     # ---- Public API ----
 
     def __init__(self, new_crate):
+        """Wrap an existing ROCrate object.
+
+        Prefer the from_args_workflow, from_args_process and from_file
+        constructors over calling this directly.
+
+        Args:
+            new_crate: the rocrate.rocrate.ROCrate object to wrap.
+        """
         self.crate = new_crate
 
     @classmethod
     def from_args_workflow(
         cls,
-        rocrate_name,
-        rocrate_description,
-        rocrate_keyword,
-        rocrate_pid,
+        crate_name,
+        crate_description,
+        crate_keywords,
+        crate_pid,
         wf_file,
-        rocrate_license_id="CC-BY-4.0",
+        crate_license_id="CC-BY-4.0",
         org_name=None,
         org_url=None,
         wf_repo=None,
@@ -80,6 +95,38 @@ class HPDACrateDemo:
     ):
         """Build a Workflow Run RO-Crate for an HPDA workflow (currently only Ophidia).
 
+        Args:
+            crate_name: name of the crate.
+            crate_description: description of the crate.
+            crate_keywords: keywords of the crate (e.g. a list of strings).
+            crate_pid: persistent identifier of the crate.
+            wf_file: path to the Ophidia workflow JSON file. Its "name" and
+                "abstract" fields provide the workflow name, description and
+                argument descriptions ("<description>$<arg1>$<arg2>...").
+            crate_license_id: SPDX license id of the crate.
+            org_name: name of the organization publishing the crate and running
+                the workflow. Must be given together with org_url.
+            org_url: URL of the organization. Must be given together with org_name.
+            wf_repo: code repository URL of the workflow.
+            wf_commit: version (e.g. commit hash) of the workflow.
+            helper_scripts: path or list of paths of scripts used by the
+                workflow, copied into the workflow/ folder.
+            scripts_repo: code repository URL of the helper scripts.
+            scripts_commit: version (e.g. commit hash) of the helper scripts.
+            args_val: list of argument values used for the run. Must match the
+                number of arguments defined in the workflow abstract.
+            env: Docker Hub image used for the run, as "namespace/repo[:tag]".
+                Its metadata is retrieved from Docker Hub.
+            prov_filename: path to the W3C PROV-JSON provenance file of the run.
+                Start and end time of the run are read from its activities.
+            prov_pid: persistent identifier of the provenance record.
+            output_names: path or list of paths of the output files of the run,
+                copied into the data/ folder.
+            hpda_application: HPDA application type, one of WORKFLOW_APPLICATIONS.
+
+        Returns:
+            The new HPDACrateDemo instance.
+
         Raises:
             HPDACrateError: if any input is invalid.
         """
@@ -87,11 +134,11 @@ class HPDACrateDemo:
             WORKFLOW_APPLICATIONS,
             hpda_application,
             "workflow-run-crate",
-            rocrate_name,
-            rocrate_description,
-            rocrate_keyword,
-            rocrate_pid,
-            rocrate_license_id,
+            crate_name,
+            crate_description,
+            crate_keywords,
+            crate_pid,
+            crate_license_id,
             org_name,
             org_url,
             helper_scripts,
@@ -145,15 +192,15 @@ class HPDACrateDemo:
     @classmethod
     def from_args_process(
         cls,
-        rocrate_name,
-        rocrate_description,
-        rocrate_keyword,
-        rocrate_pid,
+        crate_name,
+        crate_description,
+        crate_keywords,
+        crate_pid,
         process_file,
         process_command,
         process_name=None,
         process_description=None,
-        rocrate_license_id="CC-BY-4.0",
+        crate_license_id="CC-BY-4.0",
         org_name=None,
         org_url=None,
         process_repo=None,
@@ -170,6 +217,44 @@ class HPDACrateDemo:
     ):
         """Build a Process Run RO-Crate for an HPDA process (currently only Xarray).
 
+        Args:
+            crate_name: name of the crate.
+            crate_description: description of the crate.
+            crate_keywords: keywords of the crate (e.g. a list of strings).
+            crate_pid: persistent identifier of the crate.
+            process_file: path to the Python script of the process, copied as
+                process/process.py.
+            process_command: command line used to run the process, in the form
+                "python <script> [arguments]". The arguments are recorded as
+                parameter values of the run, unless config_file is given.
+            process_name: name of the process. Defaults to the script file name.
+            process_description: description of the process. Shuold provide details 
+                of the execution, for instance the command line arguments.
+            crate_license_id: SPDX license id of the crate.
+            org_name: name of the organization publishing the crate and running
+                the process. Must be given together with org_url.
+            org_url: URL of the organization. Must be given together with org_name.
+            process_repo: code repository URL of the process script.
+            process_commit: version (e.g. commit hash) of the process script.
+            helper_scripts: path or list of paths of scripts used by the
+                process, copied into the process/ folder.
+            scripts_repo: code repository URL of the helper scripts.
+            scripts_commit: version (e.g. commit hash) of the helper scripts.
+            config_file: path to the configuration file used for the run, copied
+                into the process/ folder. If given, command line arguments in
+                process_command are ignored.
+            env: Docker Hub image used for the run, as "namespace/repo[:tag]".
+                Its metadata is retrieved from Docker Hub.
+            prov_filename: path to the W3C PROV-JSON provenance file of the run.
+                Start and end time of the run are read from its activities.
+            prov_pid: persistent identifier of the provenance record.
+            output_names: path or list of paths of the output files of the run,
+                copied into the data/ folder.
+            hpda_application: HPDA application type, one of PROCESS_APPLICATIONS.
+
+        Returns:
+            The new HPDACrateDemo instance.
+
         Raises:
             HPDACrateError: if any input is invalid.
         """
@@ -180,11 +265,11 @@ class HPDACrateDemo:
             PROCESS_APPLICATIONS,
             hpda_application,
             "process-run-crate",
-            rocrate_name,
-            rocrate_description,
-            rocrate_keyword,
-            rocrate_pid,
-            rocrate_license_id,
+            crate_name,
+            crate_description,
+            crate_keywords,
+            crate_pid,
+            crate_license_id,
             org_name,
             org_url,
             helper_scripts,
@@ -235,24 +320,35 @@ class HPDACrateDemo:
         return new_crate
 
     @classmethod
-    def from_file(cls, rocrate_path):
+    def from_file(cls, crate_path):
         """Load an existing RO-Crate (directory or zip).
+
+        Args:
+            crate_path: path to the crate directory or zip file.
+
+        Returns:
+            The loaded HPDACrateDemo instance.
 
         Raises:
             HPDACrateError: if the crate cannot be loaded.
         """
         try:
-            return cls(ROCrate(rocrate_path))
+            return cls(ROCrate(crate_path))
         except (OSError, ValueError, KeyError) as e:
-            raise HPDACrateError(f"Cannot load RO-Crate from {rocrate_path}: {e}") from e
+            raise HPDACrateError(f"Cannot load RO-Crate from {crate_path}: {e}") from e
 
-    def write_crate(self, rocrate_path="test-crate", compressed=False):
-        """Write the crate to a directory, or to <rocrate_path>.zip if compressed.
+    def write_crate(self, crate_path="test-crate", compressed=False):
+        """Write the crate to a directory, or to <crate_path>.zip if compressed.
+
+        Args:
+            crate_path: path of the output directory (or of the zip file,
+                without the .zip extension).
+            compressed: if True, write a zip file instead of a directory.
 
         Raises:
-            HPDACrateError: if rocrate_path points to an existing file or if writing fails.
+            HPDACrateError: if crate_path points to an existing file or if writing fails.
         """
-        full_path = os.path.abspath(rocrate_path)
+        full_path = os.path.abspath(crate_path)
         if os.path.isfile(full_path):
             raise HPDACrateError(
                 f"Crate path is an existing file: {full_path}"
@@ -277,6 +373,11 @@ class HPDACrateDemo:
     @staticmethod
     def validate(path):
         """Validate a crate against RO-Crate 1.3 profile.
+
+        Validation issues are reported as warnings through the module logger.
+
+        Args:
+            path: path to the crate directory.
 
         Returns:
             True if the crate is valid, False otherwise.
@@ -325,16 +426,29 @@ class HPDACrateDemo:
         return False
 
     def show_all_entities(self):
-        """Print the whole list of entities in crate."""
+        """Print the id and type of every entity in the crate."""
         for e in self.crate.get_entities():
             print(e.id, e.type)
 
     def show_entity(self, entity_id):
-        """Print info about a specific entity in the crate."""
+        """Print the properties of a specific entity in the crate.
+
+        Args:
+            entity_id: id of the entity (e.g. "workflow/workflow.json" or "#workflow-run").
+
+        Raises:
+            HPDACrateError: if entity_id is not in the crate.
+        """
         print(self.get_entity(entity_id))
 
     def get_entity(self, entity_id):
         """Return the properties of an entity.
+
+        Args:
+            entity_id: id of the entity (e.g. "workflow/workflow.json" or "#workflow-run").
+
+        Returns:
+            A dict with the JSON-LD properties of the entity.
 
         Raises:
             HPDACrateError: if entity_id is not in the crate.
@@ -345,7 +459,7 @@ class HPDACrateDemo:
         return e.properties()
 
     def show_environment(self):
-        """Print info about the container used for the workflow/process run, if defined."""
+        """Print the URL of the Docker image used for the workflow/process run, if defined."""
         for e in self.crate.get_entities():
             if e.type == "ContainerImage":
                 if e.url:
@@ -416,12 +530,12 @@ class HPDACrateDemo:
         cls,
         supported_applications,
         hpda_application,
-        rocrate_profile,
-        rocrate_name,
-        rocrate_description,
-        rocrate_keyword,
-        rocrate_pid,
-        rocrate_license_id,
+        crate_profile,
+        crate_name,
+        crate_description,
+        crate_keywords,
+        crate_pid,
+        crate_license_id,
         org_name,
         org_url,
         helper_scripts,
@@ -449,24 +563,24 @@ class HPDACrateDemo:
         new_crate = cls(ROCrate(version="1.3"))
 
         code_license = new_crate._add_license(code_license_id)
-        rocrate_license = new_crate._add_license(rocrate_license_id)
+        crate_license = new_crate._add_license(crate_license_id)
 
-        profiles = new_crate._add_profiles(rocrate_profile)
+        profiles = new_crate._add_profiles(crate_profile)
 
         # Kind of run, used in the descriptions of the run-related entities
         # (profile already validated by _add_profiles)
-        run_type = {"workflow-run-crate": "workflow", "process-run-crate": "process"}[rocrate_profile]
+        run_type = {"workflow-run-crate": "workflow", "process-run-crate": "process"}[crate_profile]
 
         # Add organization
         org = new_crate._add_organization(org_name, org_url)
 
         # Root entity metadata
-        new_crate.crate.name = rocrate_name
-        new_crate.crate.description = rocrate_description
+        new_crate.crate.name = crate_name
+        new_crate.crate.description = crate_description
         new_crate.crate.datePublished = datetime.now().strftime("%Y-%m-%d")
-        new_crate.crate.license = rocrate_license
-        new_crate.crate.root_dataset["identifier"] = rocrate_pid
-        new_crate.crate.root_dataset["keywords"] = rocrate_keyword
+        new_crate.crate.license = crate_license
+        new_crate.crate.root_dataset["identifier"] = crate_pid
+        new_crate.crate.root_dataset["keywords"] = crate_keywords
         new_crate.crate.root_dataset["conformsTo"] = [{"@id": s.id} for s in profiles]
 
         if org:
@@ -519,7 +633,7 @@ class HPDACrateDemo:
         profiles = []
 
         if profile == "workflow-run-crate":
-            # Fixed entities for Workflow run RO Crate
+            # Fixed entities for workflow run profile
             profiles.append(
                 self.crate.add(
                     ContextEntity(
@@ -560,7 +674,7 @@ class HPDACrateDemo:
                 )
             )
         elif profile == "process-run-crate":
-            # Fixed entities for Process run RO Crate
+            # Fixed entities for process run profile
             profiles.append(
                 self.crate.add(
                     ContextEntity(
