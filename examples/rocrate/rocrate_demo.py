@@ -17,6 +17,7 @@ import mimetypes
 import os
 import re
 from datetime import datetime
+import shlex
 
 import requests
 from rocrate.model.computerlanguage import ComputerLanguage
@@ -275,7 +276,7 @@ class WorkflowCrateDemo:
         if wf_environment:
             workflow["softwareRequirements"] = [{"@id": wf_environment.id}]
         if wf_output_list:
-            workflow["output"] = [{"@id": o.id} for o in wf_output_list]
+            workflow["output"] = [{"@id": o.id} for o in wf_output_list] # FIX ISSUE: IT SHOULD MENTION OUTPUT PARAMS NAME, NOT VALUES
         if wf_scripts:
             workflow["hasPart"] = [{"@id": s.id} for s in wf_scripts]
 
@@ -287,6 +288,133 @@ class WorkflowCrateDemo:
             param_list = None
 
         return workflow, param_list
+
+    # TODO Improve extraction of info from script
+    def _setup_xarray_process(
+        self,
+        process_path,
+        license,
+        process_scripts=None,
+        process_environment=None,
+        process_repo=None,
+        process_commit=None,
+        process_name=None,
+        process_description=None,
+    ):
+        # Check if wf_path exists and it is a json
+        xarray_script = self._check_file(process_path)
+
+        # Define Xarray language (simple python)
+        file_type = self._get_mimetype(xarray_script)
+        _, file_name = os.path.split(xarray_script)
+        xarray_lang = self._add_language(file_type)
+
+        # Add the workflow itself
+        process = self.crate.add_file(
+            process_path,
+            dest_path="process/process.py",
+            properties={
+                "@type": ["File", "SoftwareSourceCode"],
+                "name": process_name if process_name else file_name,
+                "description": process_description if process_description else "Script for the process",
+                "license": {"@id": license.id}
+            },
+        )
+        process["programmingLanguage"] = {"@id": xarray_lang.id}
+        if process_repo:
+            process["codeRepository"] = process_repo
+        if process_commit:
+            process["version"] = process_commit
+        if process_environment:
+            process["softwareRequirements"] = [{"@id": process_environment.id}]
+        if process_scripts:
+            process["hasPart"] = [{"@id": s.id} for s in process_scripts]
+
+        return process
+
+    def _process_run(
+        self,
+        process,
+        process_environment,
+        process_prov,
+        process_outputs,
+        process_scripts,
+        config_file,
+        process_command,
+        process_org,
+        start,
+        end,
+    ):
+        proc_args = " ".join(shlex.split(process_command)[2:])
+        proc_run = self.crate.add(
+            ContextEntity(
+                self.crate,
+                "#process-run",
+                properties={
+                    "@type": "CreateAction",
+                    "name": "Execution of process: " + process["name"],
+                    "instrument": [
+                        {"@id": process.id},
+                    ],
+                    "description": "python process/process.py" + proc_args,
+                },
+            )
+        )
+        if process_org:
+            proc_run["agent"] = {"@id": process_org.id}
+        if process_prov:
+            proc_run["subjectOf"] = {"@id": process_prov.id}
+        if start and end:
+            proc_run["startTime"] = start.strftime(PROV_TIME_FORMAT)
+            proc_run["endTime"] = end.strftime(PROV_TIME_FORMAT)
+        if process_outputs:
+            proc_run["result"] = [{"@id": o.id} for o in process_outputs]
+        if process_environment:
+            proc_run["containerImage"] = {"@id": process_environment.id}
+        if process_scripts:
+            proc_run["instrument"] += (*[{"@id": s.id} for s in process_scripts],)
+
+        self.crate.root_dataset["mentions"] = {"@id": proc_run.id}
+
+        if config_file:
+            # Add run-specific configuration file
+            config_path = self._check_file(config_file)
+            _, file_name = os.path.split(config_path)
+            file_type = self._get_mimetype(config_path)
+            print(config_path)
+            config = self.crate.add_file(
+                config_path,
+                dest_path="process/" + file_name,
+                properties={
+                    "@type": ["File"],
+                    "name": file_name,
+                    "description": "Configuration for the process run.",
+                    "encodingFormat": file_type,
+                },
+            )
+            proc_run["object"] = {"@id": config.id}
+        else:
+            # Split process command to extract argument, if any
+            # For the PoC we assume someting like python process.py arguments 
+            args = shlex.split(process_command)[2:]
+            if len(args) > 0:
+                proc_run["object"] = []
+                for i, v in enumerate(args):
+                    # Add run-specific parameter values
+                    process_param_val = self.crate.add(
+                        ContextEntity(
+                            self.crate,
+                            "#process-run-arg" + str(i+1),
+                            properties={
+                                "@type": "PropertyValue",
+                                "name": "arg" + str(i+1),
+                                "value": v,
+                            },
+                        )
+                    )
+                    proc_run["object"] += [{"@id": process_param_val.id}]
+
+        return proc_run
 
     def _workflow_run(
         self,
@@ -488,14 +616,14 @@ class WorkflowCrateDemo:
 
         return lang
 
-    def _add_workflow_scripts(self, wf_scripts, wf_repo, wf_commit, license):
+    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, license):
         # Check if wf scripts is defined and whether it is a single file or a list of files
-        if not wf_scripts:
+        if not helper_scripts:
             return None
 
-        wf_scripts = self._as_path_list(wf_scripts, "Script files")
+        helper_scripts = self._as_path_list(helper_scripts, "Script files")
         # Validate all paths before adding anything to the crate
-        script_paths = [self._check_file(v) for v in wf_scripts]
+        script_paths = [self._check_file(v) for v in helper_scripts]
 
         scripts = []
         for v in script_paths:
@@ -515,13 +643,75 @@ class WorkflowCrateDemo:
             )
             if lang:
                 script["programmingLanguage"] = {"@id": lang.id}
-            if wf_repo:
-                script["codeRepository"] = wf_repo
-            if wf_commit:
-                script["version"] = wf_commit
+            if scripts_repo:
+                script["codeRepository"] = scripts_repo
+            if scripts_commit:
+                script["version"] = scripts_commit
             scripts.append(script)
 
         return scripts
+
+    def _add_profile(self, profile):
+        schemas = []
+
+        if profile == "workflow-run-crate":
+            # Fixed entities for Workflow run RO Crate
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/ro/wfrun/process/0.6",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Process Run Crate",
+                            "version": "0.6",
+                        },
+                    )
+                )
+            )
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/ro/wfrun/workflow/0.6",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Workflow Run Crate",
+                            "version": "0.6",
+                        },
+                    )
+                )
+            )
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/workflowhub/workflow-ro-crate/1.1",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Workflow RO-Crate",
+                            "version": "1.1",
+                        },
+                    )
+                )
+            )
+        elif profile == "process-run-crate":
+            # Fixed entities for Process run RO Crate
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/ro/wfrun/process/0.6",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Process Run Crate",
+                            "version": "0.6",
+                        },
+                    )
+                )
+            )
+
+        return schemas
 
     def __init__(self, new_crate):
         self.crate = new_crate
@@ -533,18 +723,24 @@ class WorkflowCrateDemo:
         rocrate_description,
         rocrate_keyword,
         rocrate_pid,
-        wf_file,
+        wf_file, # BOTH HPDA WORKFLOW AND PROCESS
+        process_name=None,
+        process_description=None,
         rocrate_license_id="CC-BY-4.0", 
         org_name=None,
         org_url=None,
-        wf_repo=None,
-        wf_commit=None,
-        wf_scripts=None,
+        wf_repo=None, # BOTH HPDA WORKFLOW AND PROCESS
+        wf_commit=None, # BOTH HPDA WORKFLOW AND PROCESS
+        helper_scripts=None,
+        scripts_repo=None, 
+        scripts_commit=None,
         args_val=None,
+        config_file=None,
         env=None,
         prov_filename=None,
         prov_pid=None,
         output_names=None,
+        process_command=None,
         hpda_application="ophidia"
     ):
         """Build a Workflow Run RO-Crate from the given arguments.
@@ -553,11 +749,18 @@ class WorkflowCrateDemo:
             WorkflowCrateError: if any input is invalid.
         """
 
-        # Define default license entities (fixed for the demonstrator)
+        # Define default license entities and RO-Crate profiles
+        # fixed to Ophidia and Xarray for the PoC
         if hpda_application == "ophidia":
             code_license_id = "GPL-3.0-only"
+            rocrate_profile = "workflow-run-crate"
         elif hpda_application == "xarray":
             code_license_id = "GPL-3.0-only"
+            rocrate_profile = "process-run-crate"
+            if not process_command:
+                raise WorkflowCrateError(
+                    f"In case of: {hpda_application}, process_command argument must be provided"
+                )
         else:
             raise WorkflowCrateError(
                 f"HPDA application type not supported: {hpda_application}"
@@ -568,48 +771,8 @@ class WorkflowCrateDemo:
 
         code_license = new_crate._add_license(code_license_id)
         rocrate_license = new_crate._add_license(rocrate_license_id)
-
-        # Fixed entities for Workflow run RO Crate
-        schemas = []
-        schemas.append(
-            new_crate.crate.add(
-                ContextEntity(
-                    new_crate.crate,
-                    "https://w3id.org/ro/wfrun/process/0.6",
-                    properties={
-                        "@type": ["CreativeWork", "Profile"],
-                        "name": "Process Run Crate",
-                        "version": "0.6",
-                    },
-                )
-            )
-        )
-        schemas.append(
-            new_crate.crate.add(
-                ContextEntity(
-                    new_crate.crate,
-                    "https://w3id.org/ro/wfrun/workflow/0.6",
-                    properties={
-                        "@type": ["CreativeWork", "Profile"],
-                        "name": "Workflow Run Crate",
-                        "version": "0.6",
-                    },
-                )
-            )
-        )
-        schemas.append(
-            new_crate.crate.add(
-                ContextEntity(
-                    new_crate.crate,
-                    "https://w3id.org/workflowhub/workflow-ro-crate/1.1",
-                    properties={
-                        "@type": ["CreativeWork", "Profile"],
-                        "name": "Workflow RO-Crate",
-                        "version": "1.1",
-                    },
-                )
-            )
-        )
+    
+        schemas = new_crate._add_profile(rocrate_profile) 
 
         # Add organization
         org = new_crate._add_organization(org_name, org_url)
@@ -626,40 +789,64 @@ class WorkflowCrateDemo:
         if org:
             new_crate.crate.root_dataset["publisher"] = {"@id": org.id}
 
-        # Include helper scripts if defined for the workflow (license fixed to same as code for the demonstrator)
-        script_files = new_crate._add_workflow_scripts(
-            wf_scripts, wf_repo, wf_commit, code_license
+        # Include helper scripts if defined for the workflow/application (license fixed to same as code for the demonstrator)
+        script_files = new_crate._add_helper_scripts(
+            helper_scripts, scripts_repo, scripts_commit, code_license
         )
 
         # Include the Docker image from the workflow run
         docker_image = new_crate._add_environment(env, code_license)
 
         # Include the provenance record from the workflow run
-        prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid)
+        prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid) # TODO CHECK PROV FOR XARRAY
 
         # Include output data from the workflow run
         output_list, output_files = new_crate._add_output_files(output_names)
 
-        # Define Ophidia workflow and arguments
-        workflow, param_list = new_crate._setup_oph_workflow(
-            wf_file, code_license, output_list, script_files, docker_image, wf_repo, wf_commit
-        )
+        # If HPDA application is a workflow 
+        if rocrate_profile == "workflow-run-crate":
+            # Define Ophidia workflow and arguments
+            workflow, param_list = new_crate._setup_oph_workflow(
+                wf_file, code_license, output_list, script_files, docker_image, wf_repo, wf_commit
+            )
 
-        # Define workflow run and argument values
-        run = new_crate._workflow_run(
-            workflow,
-            docker_image,
-            prov_file,
-            output_files,
-            script_files,
-            org,
-            start,
-            end,
-            param_list,
-            args_val,
-        )
+            # Define workflow run and argument values
+            run = new_crate._workflow_run(
+                workflow,
+                docker_image,
+                prov_file,
+                output_files,
+                script_files,
+                org,
+                start,
+                end,
+                param_list,
+                args_val,
+            )
+            # Only needed for Workflow run profile
+            new_crate.crate.root_dataset["mainEntity"] = {"@id": workflow.id} 
+        
+        # If HPDA application is a workflow 
+        elif rocrate_profile == "process-run-crate":
+            # Define Xarray application and arguments
+            process = new_crate._setup_xarray_process(
+                wf_file, code_license, script_files, docker_image, wf_repo, wf_commit, process_name, process_description,
+            )      
+        
+            # Define process run and argument values
+            run = new_crate._process_run(
+                process,
+                docker_image,
+                prov_file,
+                output_files,
+                script_files,
+                config_file,
+                process_command,
+                org,
+                start,
+                end,
+            )
 
-        new_crate.crate.root_dataset["mainEntity"] = {"@id": workflow.id}
         new_crate.crate.root_dataset["mentions"] = {"@id": run.id}
 
         if prov_file:
