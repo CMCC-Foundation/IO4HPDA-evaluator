@@ -47,783 +47,10 @@ class HPDACrateError(Exception):
     """Exception for all errors raised while building/handling the workflow crate."""
 
 class HPDACrateDemo:
-    @staticmethod
-    def _check_file(file_path):
-        file_path = os.path.abspath(file_path)
-        if not os.path.isfile(file_path):
-            raise HPDACrateError(f"File not found: {file_path}")
-        return file_path
-
-    def _check_json_file(self, json_path):
-        json_path = self._check_file(json_path)
-        if self._get_mimetype(json_path) != "application/json":
-            raise HPDACrateError(f"File not a JSON: {json_path}")
-        return json_path
-
-    @staticmethod
-    def _load_json(json_path):
-        try:
-            with open(json_path, "r") as j:
-                return json.load(j)
-        except (OSError, json.JSONDecodeError) as e:
-            raise HPDACrateError(f"Cannot read JSON from {json_path}: {e}") from e
-
-    @staticmethod
-    def _as_path_list(paths, path_type):
-        # Accept a single path or a list/tuple of paths
-        if isinstance(paths, str):
-            return [paths]
-        if isinstance(paths, (list, tuple)):
-            return list(paths)
-        raise HPDACrateError(
-            f"{path_type} must be a path or a list of paths, got {type(paths).__name__}"
-        )
-
-    @classmethod
-    def _parse_w3c_prov(cls, prov_path):
-        contents = cls._load_json(prov_path)
-        try:
-            activities = list(contents["activity"].values())
-            starts = [
-                datetime.strptime(a["prov:startTime"], PROV_TIME_FORMAT)
-                for a in activities
-            ]
-            ends = [
-                datetime.strptime(a["prov:endTime"], PROV_TIME_FORMAT)
-                for a in activities
-            ]
-        except (KeyError, TypeError, ValueError, AttributeError) as e:
-            raise HPDACrateError(
-                f"Invalid W3C-PROV file {prov_path}: {e!r}"
-            ) from e
-        if not activities:
-            raise HPDACrateError(f"No activities found in {prov_path}")
-
-        return min(starts), max(ends)
-
-    # THIS ASSUMES PROVENANCE IS IN W3C-PROV STANDARD
-    def _add_provenance(self, prov_path=None, prov_pid=None):
-        if not prov_path:
-            return None, None, None
-
-        prov_path = self._check_json_file(prov_path)
-        start, end = self._parse_w3c_prov(prov_path)
-        prov_file = self.crate.add_file(
-            prov_path,
-            dest_path="provenance/provenance.json",
-            properties={
-                "name": "W3C PROV-O provenance record for the workflow run",
-                "description": "Formal provenance description of the workflow execution, expressed in PROV-O",
-                "encodingFormat": "application/json",
-                "conformsTo": {"@id": "https://www.w3.org/TR/prov-o/"},
-            },
-        )
-        if prov_pid:
-            prov_file["identifier"] = prov_pid
-
-        return prov_file, start, end
-
-    @staticmethod
-    def _get_dockerhub_info(docker_spec, timeout=10):
-        # Parse namespace, repo and tag from docker image
-        base_url = "https://hub.docker.com"
-        m = re.search(r"([^/]+)/([^/:]+)(?::(.+))?$", docker_spec)
-        if not m:
-            raise HPDACrateError(
-                f"Invalid Docker image spec: {docker_spec!r} (expected namespace/repo[:tag])"
-            )
-        namespace, repo, tag = m.group(1), m.group(2), m.group(3) or "latest"
-
-        try:
-            repo_resp = requests.get(
-                f"{base_url}/v2/repositories/{namespace}/{repo}/", timeout=timeout
-            )
-            repo_resp.raise_for_status()
-            tag_resp = requests.get(
-                f"{base_url}/v2/repositories/{namespace}/{repo}/tags/{tag}/",
-                timeout=timeout,
-            )
-            tag_resp.raise_for_status()
-            repo_info = repo_resp.json()
-            tag_info = tag_resp.json()
-        except (requests.RequestException, ValueError) as e:
-            raise HPDACrateError(
-                f"Docker Hub lookup failed for {docker_spec}: {e}"
-            ) from e
-
-        return {
-            "url": f"{base_url}/{namespace}/{repo}:{tag}",
-            "image_name": f"{namespace}/{repo}",
-            "description": repo_info.get("description"),
-            "tag": tag_info.get("name"),
-            "digest": tag_info.get("digest"),
-        }
-
-    def _add_environment(self, docker_spec, license):
-        if not docker_spec:
-            return None
-
-        res = self._get_dockerhub_info(docker_spec)
-        docker_image = self.crate.add(
-            SoftwareApplication(
-                self.crate,
-                res["url"],
-                properties={
-                    "@type": "ContainerImage",
-                    "name": res["image_name"],
-                    "tag": res["tag"],
-                    "registry": "docker.io",
-                    "description": res["description"],
-                    "license": {"@id": license.id},
-                    "sha256": res["digest"],
-                    "url": res["url"],
-                    "additionalType": {
-                        "@id": "https://w3id.org/ro/terms/workflow-run#DockerImage"
-                    },
-                },
-            )
-        )
-
-        return docker_image
-
-    # FIXED FOR OPHIDIA WORKFLOWS
-    def _ophidia_wf_type(self):
-        ophidia_wf = self.crate.add(
-            ComputerLanguage(
-                self.crate,
-                "#ophidia-wf",
-                properties={
-                    "name": "Ophidia workflow schema (JSON)",
-                    "alternateName": "ophwf",
-                    "version": "1.9",
-                    "description": "Ophidia workflow definition language, expressed as plain JSON.",
-                    "url": "https://ophidia.cmcc.it/documentation/users/appendix/json_request.html",
-                    "encodingFormat": "application/json",
-                },
-            )
-        )
-        return ophidia_wf
-
-    @classmethod
-    def _parse_ophidia_json(cls, wf_file):
-        contents = cls._load_json(wf_file)
-        try:
-            name = contents["name"]
-            abstract = contents["abstract"]
-            # Abstract should follow format: "<description>$<arg1 description>$<arg2 description>..."
-            description, *args_def = abstract.split("$")
-        except (KeyError, TypeError, AttributeError) as e:
-            raise HPDACrateError(
-                f"Invalid Ophidia workflow file {wf_file}: {e!r}"
-            ) from e
-
-        return args_def, description, name
-
-    def _build_input_args(self, args):
-        param_list = []
-        # Add workflow argument
-        for i, v in enumerate(args):
-            wf_param = self.crate.add(
-                ContextEntity(
-                    self.crate,
-                    "#param-arg" + str(i + 1),
-                    properties={
-                        "@type": "FormalParameter",
-                        "conformsTo": {
-                            "@id": "https://bioschemas.org/profiles/FormalParameter/1.0-RELEASE"
-                        },
-                        "name": "arg" + str(i + 1),
-                        "position": (i + 1),
-                        "additionalType": "String",
-                        "description": v,
-                    },
-                )
-            )
-            param_list.append(wf_param)
-
-        return param_list
-
-    # TODO Add feature to recover additional info about wf from URL
-    def _setup_oph_workflow(
-        self,
-        wf_path,
-        license,
-        wf_output_list=None,
-        wf_scripts=None,
-        wf_environment=None,
-        wf_repo=None,
-        wf_commit=None,
-    ):
-        # Check if wf_path exists and it is a json
-        wf_path = self._check_json_file(wf_path)
-
-        # Extract info from Ophidia workflow
-        args_def, description, name = self._parse_ophidia_json(wf_path)
-
-        # Define Ophidia workflow language (plain JSON DSL)
-        oph_lang = self._ophidia_wf_type()
-
-        # Add the workflow itself
-        workflow = self.crate.add_file(
-            wf_path,
-            dest_path="workflow/workflow.json",
-            properties={
-                "@type": ["File", "SoftwareSourceCode", "ComputationalWorkflow"],
-                "name": name,
-                "description": description,
-                "license": {"@id": license.id},
-                "conformsTo": {
-                    "@id": "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE"
-                },
-            },
-        )
-        workflow["programmingLanguage"] = {"@id": oph_lang.id}
-        # if wf_url:
-        #    workflow["identifier"] = wf_url
-        if wf_repo:
-            workflow["codeRepository"] = wf_repo
-        if wf_commit:
-            workflow["version"] = wf_commit
-        if wf_environment:
-            workflow["softwareRequirements"] = [{"@id": wf_environment.id}]
-        if wf_output_list:
-            workflow["output"] = [{"@id": o.id} for o in wf_output_list] # FIX ISSUE: IT SHOULD MENTION OUTPUT PARAMS NAME, NOT VALUES
-        if wf_scripts:
-            workflow["hasPart"] = [{"@id": s.id} for s in wf_scripts]
-
-        # If arguments are defined in the abstract of the workflow
-        if args_def:
-            param_list = self._build_input_args(args_def)
-            workflow["input"] = [{"@id": p.id} for p in param_list]
-        else:
-            param_list = None
-
-        return workflow, param_list
-
-    # TODO Improve extraction of info from script
-    def _setup_xarray_process(
-        self,
-        process_path,
-        license,
-        process_scripts=None,
-        process_environment=None,
-        process_repo=None,
-        process_commit=None,
-        process_name=None,
-        process_description=None,
-    ):
-        # Check if process_path exists and it is a Python script
-        xarray_script = self._check_file(process_path)
-        file_type = self._get_mimetype(xarray_script)
-        if file_type != "text/x-python":
-            raise HPDACrateError(
-                f"Process script must be a Python file: {xarray_script}"
-            )
-
-        # Define Xarray language (simple python)
-        _, file_name = os.path.split(xarray_script)
-        xarray_lang = self._add_language(file_type)
-
-        # Add the workflow itself
-        process = self.crate.add_file(
-            xarray_script,
-            dest_path="process/process.py",
-            properties={
-                "@type": ["File", "SoftwareSourceCode"],
-                "name": process_name if process_name else file_name,
-                "description": process_description if process_description else "Script for the process",
-                "license": {"@id": license.id}
-            },
-        )
-        process["programmingLanguage"] = {"@id": xarray_lang.id}
-        if process_repo:
-            process["codeRepository"] = process_repo
-        if process_commit:
-            process["version"] = process_commit
-        if process_environment:
-            process["softwareRequirements"] = [{"@id": process_environment.id}]
-        if process_scripts:
-            process["hasPart"] = [{"@id": s.id} for s in process_scripts]
-
-        return process
-
-    def _process_run(
-        self,
-        process,
-        process_environment,
-        process_prov,
-        process_outputs,
-        process_scripts,
-        config_file,
-        process_command,
-        process_org,
-        start,
-        end,
-    ):
-        # Split process command to extract argument, if any
-        # For the PoC we assume someting like python process.py arguments
-        try:
-            args = shlex.split(process_command)[2:]
-        except (ValueError, AttributeError) as e:
-            raise HPDACrateError(
-                f"Invalid process command {process_command!r}: {e}"
-            ) from e
-
-        proc_run = self.crate.add(
-            ContextEntity(
-                self.crate,
-                "#process-run",
-                properties={
-                    "@type": "CreateAction",
-                    "name": "Execution of process: " + process["name"],
-                    "instrument": [
-                        {"@id": process.id},
-                    ],
-                    "description": shlex.join(["python", "process/process.py", *args]),
-                },
-            )
-        )
-        if process_org:
-            proc_run["agent"] = {"@id": process_org.id}
-        if process_prov:
-            proc_run["subjectOf"] = {"@id": process_prov.id}
-        if start and end:
-            proc_run["startTime"] = start.strftime(PROV_TIME_FORMAT)
-            proc_run["endTime"] = end.strftime(PROV_TIME_FORMAT)
-        if process_outputs:
-            proc_run["result"] = [{"@id": o.id} for o in process_outputs]
-        if process_environment:
-            proc_run["containerImage"] = {"@id": process_environment.id}
-        if process_scripts:
-            proc_run["instrument"] += (*[{"@id": s.id} for s in process_scripts],)
-
-        self.crate.root_dataset["mentions"] = {"@id": proc_run.id}
-
-        if config_file:
-            # Add run-specific configuration file
-            config_path = self._check_file(config_file)
-            _, file_name = os.path.split(config_path)
-            file_type = self._get_mimetype(config_path)
-            if args:
-                logger.warning(
-                    "Command line arguments ignored since config_file is provided: %s",
-                    args,
-                )
-            config = self.crate.add_file(
-                config_path,
-                dest_path="process/" + file_name,
-                properties={
-                    "@type": ["File"],
-                    "name": file_name,
-                    "description": "Configuration for the process run.",
-                    "encodingFormat": file_type,
-                },
-            )
-            proc_run["object"] = {"@id": config.id}
-        else:
-            if args:
-                proc_run["object"] = []
-                for i, v in enumerate(args):
-                    # Add run-specific parameter values
-                    process_param_val = self.crate.add(
-                        ContextEntity(
-                            self.crate,
-                            "#process-run-arg" + str(i+1),
-                            properties={
-                                "@type": "PropertyValue",
-                                "name": "arg" + str(i+1),
-                                "value": v,
-                            },
-                        )
-                    )
-                    proc_run["object"] += [{"@id": process_param_val.id}]
-
-        return proc_run
-
-    def _workflow_run(
-        self,
-        workflow,
-        wf_environment,
-        wf_prov,
-        wf_outputs,
-        wf_scripts,
-        wf_org,
-        start,
-        end,
-        args_list,
-        args_val_list,
-    ):
-        n_params = len(args_list or [])
-        n_values = len(args_val_list or [])
-        if n_params != n_values:
-            raise HPDACrateError(
-                f"The workflow defines {n_params} argument(s) but {n_values} value(s) were provided"
-            )
-
-        wf_run = self.crate.add(
-            ContextEntity(
-                self.crate,
-                "#workflow-run",
-                properties={
-                    "@type": "CreateAction",
-                    "name": "Execution of workflow: " + workflow["name"],
-                    "instrument": [
-                        {"@id": workflow.id},
-                    ],
-                },
-            )
-        )
-        if wf_org:
-            wf_run["agent"] = {"@id": wf_org.id}
-        if wf_prov:
-            wf_run["subjectOf"] = {"@id": wf_prov.id}
-        if start and end:
-            wf_run["startTime"] = start.strftime(PROV_TIME_FORMAT)
-            wf_run["endTime"] = end.strftime(PROV_TIME_FORMAT)
-        if wf_outputs:
-            wf_run["result"] = [{"@id": o.id} for o in wf_outputs]
-        if wf_environment:
-            wf_run["containerImage"] = {"@id": wf_environment.id}
-        if wf_scripts:
-            wf_run["instrument"] += (*[{"@id": s.id} for s in wf_scripts],)
-
-        self.crate.root_dataset["mentions"] = {"@id": wf_run.id}
-
-        if args_list:
-            wf_run["object"] = []
-            for i, v in enumerate(args_list):
-                # Add run-specific parameter values
-                wf_param_val = self.crate.add(
-                    ContextEntity(
-                        self.crate,
-                        "#workflow-run-" + v["name"],
-                        properties={
-                            "@type": "PropertyValue",
-                            "name": v["name"],
-                            "value": args_val_list[i],
-                            "exampleOfWork": {"@id": v.id},
-                        },
-                    )
-                )
-                v["workExample"] = {"@id": wf_param_val.id}
-                wf_run["object"] += [{"@id": wf_param_val.id}]
-
-        return wf_run
-
-    @staticmethod
-    def _get_mimetype(filename):
-        mime, _ = mimetypes.guess_type(filename)
-        return mime or "application/octet-stream"
-
-    def _add_output_files(self, output_names):
-        mimetypes.add_type("application/x-netcdf", ".nc")
-
-        if not output_names:
-            return None, None
-
-        output_names = self._as_path_list(output_names, "Output files")
-        # Validate all paths before adding anything to the crate
-        output_paths = [self._check_file(v) for v in output_names]
-
-        output_files = []
-        out_list = []
-        for i, v in enumerate(output_paths):
-            _, file_name = os.path.split(v)
-            file_type = self._get_mimetype(v)
-            # Add Formal parameter and its value
-            wf_out = self.crate.add(
-                ContextEntity(
-                    self.crate,
-                    "#out" + str(i + 1),
-                    properties={
-                        "@type": "FormalParameter",
-                        "conformsTo": {
-                            "@id": "https://bioschemas.org/profiles/FormalParameter/1.0-RELEASE"
-                        },
-                        "name": "out" + str(i + 1),
-                        "position": (i + 1),
-                        "additionalType": "File",
-                        "description": "Result " + str(i + 1) + " of the workflow run.",
-                        "encodingFormat": file_type,
-                    },
-                )
-            )
-            out_list.append(wf_out)
-            of = self.crate.add_file(
-                v,
-                dest_path="data/" + file_name,
-                properties={
-                    "name": file_name,
-                    "description": "Result " + str(i + 1) + " of the workflow run.",
-                    "encodingFormat": file_type,
-                    "exampleOfWork": {"@id": wf_out.id},
-                },
-            )
-            output_files.append(of)
-            wf_out["workExample"] = {"@id": of.id}
-
-        return out_list, output_files
-
-    def _add_organization(self, name, url):
-        if not name and not url:
-            return None
-        if not name or not url:
-            raise HPDACrateError(
-                "Both organization name and url are required"
-            )
-
-        org = self.crate.add(
-            ContextEntity(
-                self.crate,
-                url,
-                properties={
-                    "@type": "Organization",
-                    "name": name,
-                    "url": url,
-                },
-            )
-        )
-
-        return org
-
-    def _add_license(self, license_id):
-        try:
-            license = LICENSES[license_id]
-        except KeyError as e:
-            raise HPDACrateError(
-                f"Invalid SPDX license id: {license_id!r}"
-            ) from e
-
-        license_entity = self.crate.add(ContextEntity(
-            self.crate,
-            f"https://spdx.org/licenses/{license_id}.html",
-            properties={
-                "@type": "CreativeWork",
-                "description": license.name,
-                "name": license_id,
-            },
-        ))
-        return license_entity
-
-
-    def _add_language(self, file_type):
-        # Define default language entities for script
-        # Only supports Python or Bash scripts (versions are fixed for the demo)
-        if file_type == "text/x-python":
-            lang = self.crate.add(
-                ComputerLanguage(
-                    self.crate,
-                    "https://www.python.org/downloads/",
-                    properties={
-                        "name": "Python",
-                        "url": "https://www.python.org/",
-                        "version": "3.10",
-                    },
-                )
-            )
-        elif file_type == "application/x-sh":
-            lang = self.crate.add(
-                ComputerLanguage(
-                    self.crate,
-                    "https://www.gnu.org/software/bash/",
-                    properties={
-                        "name": "Bash",
-                        "url": "https://www.gnu.org/software/bash/",
-                        "version": "5.1.16",
-                    },
-                )
-            )
-        else:
-            logger.warning(
-                "Language not supported for file type %s: programmingLanguage not set",
-                file_type,
-            )
-            lang = None
-
-        return lang
-
-    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, license):
-        # Check if wf scripts is defined and whether it is a single file or a list of files
-        if not helper_scripts:
-            return None
-
-        helper_scripts = self._as_path_list(helper_scripts, "Script files")
-        # Validate all paths before adding anything to the crate
-        script_paths = [self._check_file(v) for v in helper_scripts]
-
-        scripts = []
-        for v in script_paths:
-            _, file_name = os.path.split(v)
-            file_type = self._get_mimetype(v)
-            lang = self._add_language(file_type)
-            script = self.crate.add_file(
-                v,
-                dest_path="workflow/" + file_name,
-                properties={
-                    "@type": ["File", "SoftwareSourceCode"],
-                    "name": file_name,
-                    "description": "Script used for the workflow run.",
-                    "encodingFormat": file_type,
-                    "license": {"@id": license.id},
-                },
-            )
-            if lang:
-                script["programmingLanguage"] = {"@id": lang.id}
-            if scripts_repo:
-                script["codeRepository"] = scripts_repo
-            if scripts_commit:
-                script["version"] = scripts_commit
-            scripts.append(script)
-
-        return scripts
-
-    def _add_profile(self, profile):
-        schemas = []
-
-        if profile == "workflow-run-crate":
-            # Fixed entities for Workflow run RO Crate
-            schemas.append(
-                self.crate.add(
-                    ContextEntity(
-                        self.crate,
-                        "https://w3id.org/ro/wfrun/process/0.6",
-                        properties={
-                            "@type": ["CreativeWork", "Profile"],
-                            "name": "Process Run Crate",
-                            "version": "0.6",
-                        },
-                    )
-                )
-            )
-            schemas.append(
-                self.crate.add(
-                    ContextEntity(
-                        self.crate,
-                        "https://w3id.org/ro/wfrun/workflow/0.6",
-                        properties={
-                            "@type": ["CreativeWork", "Profile"],
-                            "name": "Workflow Run Crate",
-                            "version": "0.6",
-                        },
-                    )
-                )
-            )
-            schemas.append(
-                self.crate.add(
-                    ContextEntity(
-                        self.crate,
-                        "https://w3id.org/workflowhub/workflow-ro-crate/1.1",
-                        properties={
-                            "@type": ["CreativeWork", "Profile"],
-                            "name": "Workflow RO-Crate",
-                            "version": "1.1",
-                        },
-                    )
-                )
-            )
-        elif profile == "process-run-crate":
-            # Fixed entities for Process run RO Crate
-            schemas.append(
-                self.crate.add(
-                    ContextEntity(
-                        self.crate,
-                        "https://w3id.org/ro/wfrun/process/0.6",
-                        properties={
-                            "@type": ["CreativeWork", "Profile"],
-                            "name": "Process Run Crate",
-                            "version": "0.6",
-                        },
-                    )
-                )
-            )
-        else:
-            raise HPDACrateError(f"RO-Crate profile not supported: {profile}")
-
-        return schemas
+    # ---- Public API ----
 
     def __init__(self, new_crate):
         self.crate = new_crate
-
-    @classmethod
-    def _new_crate(
-        cls,
-        supported_applications,
-        hpda_application,
-        rocrate_profile,
-        rocrate_name,
-        rocrate_description,
-        rocrate_keyword,
-        rocrate_pid,
-        rocrate_license_id,
-        org_name,
-        org_url,
-        helper_scripts,
-        scripts_repo,
-        scripts_commit,
-        env,
-        prov_filename,
-        prov_pid,
-        output_names,
-    ):
-        """Create the crate and add the general entities shared by workflow and process runs.
-
-        Returns:
-            The crate, a dict with the entities needed for the run, the start and end time
-        """
-        if hpda_application not in supported_applications:
-            raise HPDACrateError(
-                f"HPDA application type not supported: {hpda_application} "
-                f"(supported: {', '.join(supported_applications)})"
-            )
-        # Default code license is fixed per application for the PoC
-        code_license_id = supported_applications[hpda_application]
-
-        # Define ROCrate object
-        new_crate = cls(ROCrate(version="1.3"))
-
-        code_license = new_crate._add_license(code_license_id)
-        rocrate_license = new_crate._add_license(rocrate_license_id)
-
-        schemas = new_crate._add_profile(rocrate_profile)
-
-        # Add organization
-        org = new_crate._add_organization(org_name, org_url)
-
-        # Root entity metadata
-        new_crate.crate.name = rocrate_name
-        new_crate.crate.description = rocrate_description
-        new_crate.crate.datePublished = datetime.now().strftime("%Y-%m-%d")
-        new_crate.crate.license = rocrate_license
-        new_crate.crate.root_dataset["identifier"] = rocrate_pid
-        new_crate.crate.root_dataset["keywords"] = rocrate_keyword
-        new_crate.crate.root_dataset["conformsTo"] = [{"@id": s.id} for s in schemas]
-
-        if org:
-            new_crate.crate.root_dataset["publisher"] = {"@id": org.id}
-
-        # Include helper scripts if defined for the workflow/process (license fixed to same as code for the demonstrator)
-        script_files = new_crate._add_helper_scripts(
-            helper_scripts, scripts_repo, scripts_commit, code_license
-        )
-
-        # Include the Docker image from the run
-        docker_image = new_crate._add_environment(env, code_license)
-
-        # Include the provenance record from the run
-        prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid) # TODO CHECK PROV FOR XARRAY
-
-        # Include output data from the run
-        output_list, output_files = new_crate._add_output_files(output_names)
-
-        return new_crate, {
-            "code_license": code_license,
-            "org": org,
-            "script_files": script_files,
-            "docker_image": docker_image,
-            "prov_file": prov_file,
-            "output_list": output_list,
-            "output_files": output_files,
-        }, start, end
 
     @classmethod
     def from_args_workflow(
@@ -1044,37 +271,6 @@ class HPDACrateDemo:
         except OSError as e:
             raise HPDACrateError(f"Cannot write crate to {full_path}: {e}") from e
 
-    def show_all_entities(self):
-        """Print the whole list of entities in crate."""
-        for e in self.crate.get_entities():
-            print(e.id, e.type)
-
-    def show_entity(self, entity_id):
-        """Print info about a specific entity in the crate."""
-        print(self.get_entity(entity_id))
-
-    def get_entity(self, entity_id):
-        """Return the properties of an entity.
-
-        Raises:
-            HPDACrateError: if entity_id is not in the crate.
-        """
-        e = self.crate.dereference(entity_id)
-        if e is None:
-            raise HPDACrateError(f"Entity not found in crate: {entity_id}")
-        return e.properties()
-
-    def show_environment(self):
-        """Print info about the container used for the workflow, if defined."""
-        for e in self.crate.get_entities():
-            if e.type == "ContainerImage":
-                if e.url:
-                    print("Get Docker image from: " + e.url)
-                else:
-                    print("No Docker image URL defined in RO-Crate")
-                return
-        print("No Docker image defined in RO-Crate")
-
     @staticmethod
     def validate(path):
         """Validate a crate against RO-Crate 1.3 profile.
@@ -1124,3 +320,816 @@ class HPDACrateDemo:
                 issue.message,
             )
         return False
+
+    def show_all_entities(self):
+        """Print the whole list of entities in crate."""
+        for e in self.crate.get_entities():
+            print(e.id, e.type)
+
+    def show_entity(self, entity_id):
+        """Print info about a specific entity in the crate."""
+        print(self.get_entity(entity_id))
+
+    def get_entity(self, entity_id):
+        """Return the properties of an entity.
+
+        Raises:
+            HPDACrateError: if entity_id is not in the crate.
+        """
+        e = self.crate.dereference(entity_id)
+        if e is None:
+            raise HPDACrateError(f"Entity not found in crate: {entity_id}")
+        return e.properties()
+
+    def show_environment(self):
+        """Print info about the container used for the workflow, if defined."""
+        for e in self.crate.get_entities():
+            if e.type == "ContainerImage":
+                if e.url:
+                    print("Get Docker image from: " + e.url)
+                else:
+                    print("No Docker image URL defined in RO-Crate")
+                return
+        print("No Docker image defined in RO-Crate")
+
+    # ---- File helpers ----
+
+    @staticmethod
+    def _check_file(file_path):
+        file_path = os.path.abspath(file_path)
+        if not os.path.isfile(file_path):
+            raise HPDACrateError(f"File not found: {file_path}")
+        return file_path
+
+    def _check_json_file(self, json_path):
+        json_path = self._check_file(json_path)
+        if self._get_mimetype(json_path) != "application/json":
+            raise HPDACrateError(f"File not a JSON: {json_path}")
+        return json_path
+
+    @staticmethod
+    def _load_json(json_path):
+        try:
+            with open(json_path, "r") as j:
+                return json.load(j)
+        except (OSError, json.JSONDecodeError) as e:
+            raise HPDACrateError(f"Cannot read JSON from {json_path}: {e}") from e
+
+    @staticmethod
+    def _as_path_list(paths, path_type):
+        # Accept a single path or a list/tuple of paths
+        if isinstance(paths, str):
+            return [paths]
+        if isinstance(paths, (list, tuple)):
+            return list(paths)
+        raise HPDACrateError(
+            f"{path_type} must be a path or a list of paths, got {type(paths).__name__}"
+        )
+
+    @staticmethod
+    def _get_mimetype(filename):
+        mime, _ = mimetypes.guess_type(filename)
+        return mime or "application/octet-stream"
+
+    # ---- Generic entity builders ----
+
+    @classmethod
+    def _new_crate(
+        cls,
+        supported_applications,
+        hpda_application,
+        rocrate_profile,
+        rocrate_name,
+        rocrate_description,
+        rocrate_keyword,
+        rocrate_pid,
+        rocrate_license_id,
+        org_name,
+        org_url,
+        helper_scripts,
+        scripts_repo,
+        scripts_commit,
+        env,
+        prov_filename,
+        prov_pid,
+        output_names,
+    ):
+        """Create the crate and add the general entities shared by workflow and process runs.
+
+        Returns:
+            The crate, a dict with the entities needed for the run, the start and end time
+        """
+        if hpda_application not in supported_applications:
+            raise HPDACrateError(
+                f"HPDA application type not supported: {hpda_application} "
+                f"(supported: {', '.join(supported_applications)})"
+            )
+        # Default code license is fixed per application for the PoC
+        code_license_id = supported_applications[hpda_application]
+
+        # Define ROCrate object
+        new_crate = cls(ROCrate(version="1.3"))
+
+        code_license = new_crate._add_license(code_license_id)
+        rocrate_license = new_crate._add_license(rocrate_license_id)
+
+        schemas = new_crate._add_profile(rocrate_profile)
+
+        # Add organization
+        org = new_crate._add_organization(org_name, org_url)
+
+        # Root entity metadata
+        new_crate.crate.name = rocrate_name
+        new_crate.crate.description = rocrate_description
+        new_crate.crate.datePublished = datetime.now().strftime("%Y-%m-%d")
+        new_crate.crate.license = rocrate_license
+        new_crate.crate.root_dataset["identifier"] = rocrate_pid
+        new_crate.crate.root_dataset["keywords"] = rocrate_keyword
+        new_crate.crate.root_dataset["conformsTo"] = [{"@id": s.id} for s in schemas]
+
+        if org:
+            new_crate.crate.root_dataset["publisher"] = {"@id": org.id}
+
+        # Include helper scripts if defined for the workflow/process (license fixed to same as code for the demonstrator)
+        script_files = new_crate._add_helper_scripts(
+            helper_scripts, scripts_repo, scripts_commit, code_license
+        )
+
+        # Include the Docker image from the run
+        docker_image = new_crate._add_environment(env, code_license)
+
+        # Include the provenance record from the run
+        prov_file, start, end = new_crate._add_provenance(prov_filename, prov_pid) # TODO CHECK PROV FOR XARRAY
+
+        # Include output data from the run
+        output_list, output_files = new_crate._add_output_files(output_names)
+
+        return new_crate, {
+            "code_license": code_license,
+            "org": org,
+            "script_files": script_files,
+            "docker_image": docker_image,
+            "prov_file": prov_file,
+            "output_list": output_list,
+            "output_files": output_files,
+        }, start, end
+
+    def _add_license(self, license_id):
+        try:
+            license = LICENSES[license_id]
+        except KeyError as e:
+            raise HPDACrateError(
+                f"Invalid SPDX license id: {license_id!r}"
+            ) from e
+
+        license_entity = self.crate.add(ContextEntity(
+            self.crate,
+            f"https://spdx.org/licenses/{license_id}.html",
+            properties={
+                "@type": "CreativeWork",
+                "description": license.name,
+                "name": license_id,
+            },
+        ))
+        return license_entity
+
+    def _add_profile(self, profile):
+        schemas = []
+
+        if profile == "workflow-run-crate":
+            # Fixed entities for Workflow run RO Crate
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/ro/wfrun/process/0.6",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Process Run Crate",
+                            "version": "0.6",
+                        },
+                    )
+                )
+            )
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/ro/wfrun/workflow/0.6",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Workflow Run Crate",
+                            "version": "0.6",
+                        },
+                    )
+                )
+            )
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/workflowhub/workflow-ro-crate/1.1",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Workflow RO-Crate",
+                            "version": "1.1",
+                        },
+                    )
+                )
+            )
+        elif profile == "process-run-crate":
+            # Fixed entities for Process run RO Crate
+            schemas.append(
+                self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "https://w3id.org/ro/wfrun/process/0.6",
+                        properties={
+                            "@type": ["CreativeWork", "Profile"],
+                            "name": "Process Run Crate",
+                            "version": "0.6",
+                        },
+                    )
+                )
+            )
+        else:
+            raise HPDACrateError(f"RO-Crate profile not supported: {profile}")
+
+        return schemas
+
+    def _add_organization(self, name, url):
+        if not name and not url:
+            return None
+        if not name or not url:
+            raise HPDACrateError(
+                "Both organization name and url are required"
+            )
+
+        org = self.crate.add(
+            ContextEntity(
+                self.crate,
+                url,
+                properties={
+                    "@type": "Organization",
+                    "name": name,
+                    "url": url,
+                },
+            )
+        )
+
+        return org
+
+    def _add_language(self, file_type):
+        # Define default language entities for script
+        # Only supports Python or Bash scripts (versions are fixed for the demo)
+        if file_type == "text/x-python":
+            lang = self.crate.add(
+                ComputerLanguage(
+                    self.crate,
+                    "https://www.python.org/downloads/",
+                    properties={
+                        "name": "Python",
+                        "url": "https://www.python.org/",
+                        "version": "3.10",
+                    },
+                )
+            )
+        elif file_type == "application/x-sh":
+            lang = self.crate.add(
+                ComputerLanguage(
+                    self.crate,
+                    "https://www.gnu.org/software/bash/",
+                    properties={
+                        "name": "Bash",
+                        "url": "https://www.gnu.org/software/bash/",
+                        "version": "5.1.16",
+                    },
+                )
+            )
+        else:
+            logger.warning(
+                "Language not supported for file type %s: programmingLanguage not set",
+                file_type,
+            )
+            lang = None
+
+        return lang
+
+    @staticmethod
+    def _get_dockerhub_info(docker_spec, timeout=10):
+        # Parse namespace, repo and tag from docker image
+        base_url = "https://hub.docker.com"
+        m = re.search(r"([^/]+)/([^/:]+)(?::(.+))?$", docker_spec)
+        if not m:
+            raise HPDACrateError(
+                f"Invalid Docker image spec: {docker_spec!r} (expected namespace/repo[:tag])"
+            )
+        namespace, repo, tag = m.group(1), m.group(2), m.group(3) or "latest"
+
+        try:
+            repo_resp = requests.get(
+                f"{base_url}/v2/repositories/{namespace}/{repo}/", timeout=timeout
+            )
+            repo_resp.raise_for_status()
+            tag_resp = requests.get(
+                f"{base_url}/v2/repositories/{namespace}/{repo}/tags/{tag}/",
+                timeout=timeout,
+            )
+            tag_resp.raise_for_status()
+            repo_info = repo_resp.json()
+            tag_info = tag_resp.json()
+        except (requests.RequestException, ValueError) as e:
+            raise HPDACrateError(
+                f"Docker Hub lookup failed for {docker_spec}: {e}"
+            ) from e
+
+        return {
+            "url": f"{base_url}/{namespace}/{repo}:{tag}",
+            "image_name": f"{namespace}/{repo}",
+            "description": repo_info.get("description"),
+            "tag": tag_info.get("name"),
+            "digest": tag_info.get("digest"),
+        }
+
+    def _add_environment(self, docker_spec, license):
+        if not docker_spec:
+            return None
+
+        res = self._get_dockerhub_info(docker_spec)
+        docker_image = self.crate.add(
+            SoftwareApplication(
+                self.crate,
+                res["url"],
+                properties={
+                    "@type": "ContainerImage",
+                    "name": res["image_name"],
+                    "tag": res["tag"],
+                    "registry": "docker.io",
+                    "description": res["description"],
+                    "license": {"@id": license.id},
+                    "sha256": res["digest"],
+                    "url": res["url"],
+                    "additionalType": {
+                        "@id": "https://w3id.org/ro/terms/workflow-run#DockerImage"
+                    },
+                },
+            )
+        )
+
+        return docker_image
+
+    @classmethod
+    def _parse_w3c_prov(cls, prov_path):
+        contents = cls._load_json(prov_path)
+        try:
+            activities = list(contents["activity"].values())
+            starts = [
+                datetime.strptime(a["prov:startTime"], PROV_TIME_FORMAT)
+                for a in activities
+            ]
+            ends = [
+                datetime.strptime(a["prov:endTime"], PROV_TIME_FORMAT)
+                for a in activities
+            ]
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise HPDACrateError(
+                f"Invalid W3C-PROV file {prov_path}: {e!r}"
+            ) from e
+        if not activities:
+            raise HPDACrateError(f"No activities found in {prov_path}")
+
+        return min(starts), max(ends)
+
+    # THIS ASSUMES PROVENANCE IS IN W3C-PROV STANDARD
+    def _add_provenance(self, prov_path=None, prov_pid=None):
+        if not prov_path:
+            return None, None, None
+
+        prov_path = self._check_json_file(prov_path)
+        start, end = self._parse_w3c_prov(prov_path)
+        prov_file = self.crate.add_file(
+            prov_path,
+            dest_path="provenance/provenance.json",
+            properties={
+                "name": "W3C PROV-O provenance record for the workflow run",
+                "description": "Formal provenance description of the workflow execution, expressed in PROV-O",
+                "encodingFormat": "application/json",
+                "conformsTo": {"@id": "https://www.w3.org/TR/prov-o/"},
+            },
+        )
+        if prov_pid:
+            prov_file["identifier"] = prov_pid
+
+        return prov_file, start, end
+
+    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, license):
+        # Check if wf scripts is defined and whether it is a single file or a list of files
+        if not helper_scripts:
+            return None
+
+        helper_scripts = self._as_path_list(helper_scripts, "Script files")
+        # Validate all paths before adding anything to the crate
+        script_paths = [self._check_file(v) for v in helper_scripts]
+
+        scripts = []
+        for v in script_paths:
+            _, file_name = os.path.split(v)
+            file_type = self._get_mimetype(v)
+            lang = self._add_language(file_type)
+            script = self.crate.add_file(
+                v,
+                dest_path="workflow/" + file_name,
+                properties={
+                    "@type": ["File", "SoftwareSourceCode"],
+                    "name": file_name,
+                    "description": "Script used for the workflow run.",
+                    "encodingFormat": file_type,
+                    "license": {"@id": license.id},
+                },
+            )
+            if lang:
+                script["programmingLanguage"] = {"@id": lang.id}
+            if scripts_repo:
+                script["codeRepository"] = scripts_repo
+            if scripts_commit:
+                script["version"] = scripts_commit
+            scripts.append(script)
+
+        return scripts
+
+    def _add_output_files(self, output_names):
+        mimetypes.add_type("application/x-netcdf", ".nc")
+
+        if not output_names:
+            return None, None
+
+        output_names = self._as_path_list(output_names, "Output files")
+        # Validate all paths before adding anything to the crate
+        output_paths = [self._check_file(v) for v in output_names]
+
+        output_files = []
+        out_list = []
+        for i, v in enumerate(output_paths):
+            _, file_name = os.path.split(v)
+            file_type = self._get_mimetype(v)
+            # Add Formal parameter and its value
+            wf_out = self.crate.add(
+                ContextEntity(
+                    self.crate,
+                    "#out" + str(i + 1),
+                    properties={
+                        "@type": "FormalParameter",
+                        "conformsTo": {
+                            "@id": "https://bioschemas.org/profiles/FormalParameter/1.0-RELEASE"
+                        },
+                        "name": "out" + str(i + 1),
+                        "position": (i + 1),
+                        "additionalType": "File",
+                        "description": "Result " + str(i + 1) + " of the workflow run.",
+                        "encodingFormat": file_type,
+                    },
+                )
+            )
+            out_list.append(wf_out)
+            of = self.crate.add_file(
+                v,
+                dest_path="data/" + file_name,
+                properties={
+                    "name": file_name,
+                    "description": "Result " + str(i + 1) + " of the workflow run.",
+                    "encodingFormat": file_type,
+                    "exampleOfWork": {"@id": wf_out.id},
+                },
+            )
+            output_files.append(of)
+            wf_out["workExample"] = {"@id": of.id}
+
+        return out_list, output_files
+
+    # ---- Ophidia workflow (Workflow Run Crate) ----
+
+    # FIXED FOR OPHIDIA WORKFLOWS
+    def _ophidia_wf_type(self):
+        ophidia_wf = self.crate.add(
+            ComputerLanguage(
+                self.crate,
+                "#ophidia-wf",
+                properties={
+                    "name": "Ophidia workflow schema (JSON)",
+                    "alternateName": "ophwf",
+                    "version": "1.9",
+                    "description": "Ophidia workflow definition language, expressed as plain JSON.",
+                    "url": "https://ophidia.cmcc.it/documentation/users/appendix/json_request.html",
+                    "encodingFormat": "application/json",
+                },
+            )
+        )
+        return ophidia_wf
+
+    @classmethod
+    def _parse_ophidia_json(cls, wf_file):
+        contents = cls._load_json(wf_file)
+        try:
+            name = contents["name"]
+            abstract = contents["abstract"]
+            # Abstract should follow format: "<description>$<arg1 description>$<arg2 description>..."
+            description, *args_def = abstract.split("$")
+        except (KeyError, TypeError, AttributeError) as e:
+            raise HPDACrateError(
+                f"Invalid Ophidia workflow file {wf_file}: {e!r}"
+            ) from e
+
+        return args_def, description, name
+
+    def _build_input_args(self, args):
+        param_list = []
+        # Add workflow argument
+        for i, v in enumerate(args):
+            wf_param = self.crate.add(
+                ContextEntity(
+                    self.crate,
+                    "#param-arg" + str(i + 1),
+                    properties={
+                        "@type": "FormalParameter",
+                        "conformsTo": {
+                            "@id": "https://bioschemas.org/profiles/FormalParameter/1.0-RELEASE"
+                        },
+                        "name": "arg" + str(i + 1),
+                        "position": (i + 1),
+                        "additionalType": "String",
+                        "description": v,
+                    },
+                )
+            )
+            param_list.append(wf_param)
+
+        return param_list
+
+    # TODO Add feature to recover additional info about wf from URL
+    def _setup_oph_workflow(
+        self,
+        wf_path,
+        license,
+        wf_output_list=None,
+        wf_scripts=None,
+        wf_environment=None,
+        wf_repo=None,
+        wf_commit=None,
+    ):
+        # Check if wf_path exists and it is a json
+        wf_path = self._check_json_file(wf_path)
+
+        # Extract info from Ophidia workflow
+        args_def, description, name = self._parse_ophidia_json(wf_path)
+
+        # Define Ophidia workflow language (plain JSON DSL)
+        oph_lang = self._ophidia_wf_type()
+
+        # Add the workflow itself
+        workflow = self.crate.add_file(
+            wf_path,
+            dest_path="workflow/workflow.json",
+            properties={
+                "@type": ["File", "SoftwareSourceCode", "ComputationalWorkflow"],
+                "name": name,
+                "description": description,
+                "license": {"@id": license.id},
+                "conformsTo": {
+                    "@id": "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE"
+                },
+            },
+        )
+        workflow["programmingLanguage"] = {"@id": oph_lang.id}
+        # if wf_url:
+        #    workflow["identifier"] = wf_url
+        if wf_repo:
+            workflow["codeRepository"] = wf_repo
+        if wf_commit:
+            workflow["version"] = wf_commit
+        if wf_environment:
+            workflow["softwareRequirements"] = [{"@id": wf_environment.id}]
+        if wf_output_list:
+            workflow["output"] = [{"@id": o.id} for o in wf_output_list] # FIX ISSUE: IT SHOULD MENTION OUTPUT PARAMS NAME, NOT VALUES
+        if wf_scripts:
+            workflow["hasPart"] = [{"@id": s.id} for s in wf_scripts]
+
+        # If arguments are defined in the abstract of the workflow
+        if args_def:
+            param_list = self._build_input_args(args_def)
+            workflow["input"] = [{"@id": p.id} for p in param_list]
+        else:
+            param_list = None
+
+        return workflow, param_list
+
+    def _workflow_run(
+        self,
+        workflow,
+        wf_environment,
+        wf_prov,
+        wf_outputs,
+        wf_scripts,
+        wf_org,
+        start,
+        end,
+        args_list,
+        args_val_list,
+    ):
+        n_params = len(args_list or [])
+        n_values = len(args_val_list or [])
+        if n_params != n_values:
+            raise HPDACrateError(
+                f"The workflow defines {n_params} argument(s) but {n_values} value(s) were provided"
+            )
+
+        wf_run = self.crate.add(
+            ContextEntity(
+                self.crate,
+                "#workflow-run",
+                properties={
+                    "@type": "CreateAction",
+                    "name": "Execution of workflow: " + workflow["name"],
+                    "instrument": [
+                        {"@id": workflow.id},
+                    ],
+                },
+            )
+        )
+        if wf_org:
+            wf_run["agent"] = {"@id": wf_org.id}
+        if wf_prov:
+            wf_run["subjectOf"] = {"@id": wf_prov.id}
+        if start and end:
+            wf_run["startTime"] = start.strftime(PROV_TIME_FORMAT)
+            wf_run["endTime"] = end.strftime(PROV_TIME_FORMAT)
+        if wf_outputs:
+            wf_run["result"] = [{"@id": o.id} for o in wf_outputs]
+        if wf_environment:
+            wf_run["containerImage"] = {"@id": wf_environment.id}
+        if wf_scripts:
+            wf_run["instrument"] += (*[{"@id": s.id} for s in wf_scripts],)
+
+        self.crate.root_dataset["mentions"] = {"@id": wf_run.id}
+
+        if args_list:
+            wf_run["object"] = []
+            for i, v in enumerate(args_list):
+                # Add run-specific parameter values
+                wf_param_val = self.crate.add(
+                    ContextEntity(
+                        self.crate,
+                        "#workflow-run-" + v["name"],
+                        properties={
+                            "@type": "PropertyValue",
+                            "name": v["name"],
+                            "value": args_val_list[i],
+                            "exampleOfWork": {"@id": v.id},
+                        },
+                    )
+                )
+                v["workExample"] = {"@id": wf_param_val.id}
+                wf_run["object"] += [{"@id": wf_param_val.id}]
+
+        return wf_run
+
+    # ---- Xarray process (Process Run Crate) ----
+
+    # TODO Improve extraction of info from script
+    def _setup_xarray_process(
+        self,
+        process_path,
+        license,
+        process_scripts=None,
+        process_environment=None,
+        process_repo=None,
+        process_commit=None,
+        process_name=None,
+        process_description=None,
+    ):
+        # Check if process_path exists and it is a Python script
+        xarray_script = self._check_file(process_path)
+        file_type = self._get_mimetype(xarray_script)
+        if file_type != "text/x-python":
+            raise HPDACrateError(
+                f"Process script must be a Python file: {xarray_script}"
+            )
+
+        # Define Xarray language (simple python)
+        _, file_name = os.path.split(xarray_script)
+        xarray_lang = self._add_language(file_type)
+
+        # Add the workflow itself
+        process = self.crate.add_file(
+            xarray_script,
+            dest_path="process/process.py",
+            properties={
+                "@type": ["File", "SoftwareSourceCode"],
+                "name": process_name if process_name else file_name,
+                "description": process_description if process_description else "Script for the process",
+                "license": {"@id": license.id}
+            },
+        )
+        process["programmingLanguage"] = {"@id": xarray_lang.id}
+        if process_repo:
+            process["codeRepository"] = process_repo
+        if process_commit:
+            process["version"] = process_commit
+        if process_environment:
+            process["softwareRequirements"] = [{"@id": process_environment.id}]
+        if process_scripts:
+            process["hasPart"] = [{"@id": s.id} for s in process_scripts]
+
+        return process
+
+    def _process_run(
+        self,
+        process,
+        process_environment,
+        process_prov,
+        process_outputs,
+        process_scripts,
+        config_file,
+        process_command,
+        process_org,
+        start,
+        end,
+    ):
+        # Split process command to extract argument, if any
+        # For the PoC we assume someting like python process.py arguments
+        try:
+            args = shlex.split(process_command)[2:]
+        except (ValueError, AttributeError) as e:
+            raise HPDACrateError(
+                f"Invalid process command {process_command!r}: {e}"
+            ) from e
+
+        proc_run = self.crate.add(
+            ContextEntity(
+                self.crate,
+                "#process-run",
+                properties={
+                    "@type": "CreateAction",
+                    "name": "Execution of process: " + process["name"],
+                    "instrument": [
+                        {"@id": process.id},
+                    ],
+                    "description": shlex.join(["python", "process/process.py", *args]),
+                },
+            )
+        )
+        if process_org:
+            proc_run["agent"] = {"@id": process_org.id}
+        if process_prov:
+            proc_run["subjectOf"] = {"@id": process_prov.id}
+        if start and end:
+            proc_run["startTime"] = start.strftime(PROV_TIME_FORMAT)
+            proc_run["endTime"] = end.strftime(PROV_TIME_FORMAT)
+        if process_outputs:
+            proc_run["result"] = [{"@id": o.id} for o in process_outputs]
+        if process_environment:
+            proc_run["containerImage"] = {"@id": process_environment.id}
+        if process_scripts:
+            proc_run["instrument"] += (*[{"@id": s.id} for s in process_scripts],)
+
+        self.crate.root_dataset["mentions"] = {"@id": proc_run.id}
+
+        if config_file:
+            # Add run-specific configuration file
+            config_path = self._check_file(config_file)
+            _, file_name = os.path.split(config_path)
+            file_type = self._get_mimetype(config_path)
+            if args:
+                logger.warning(
+                    "Command line arguments ignored since config_file is provided: %s",
+                    args,
+                )
+            config = self.crate.add_file(
+                config_path,
+                dest_path="process/" + file_name,
+                properties={
+                    "@type": ["File"],
+                    "name": file_name,
+                    "description": "Configuration for the process run.",
+                    "encodingFormat": file_type,
+                },
+            )
+            proc_run["object"] = {"@id": config.id}
+        else:
+            if args:
+                proc_run["object"] = []
+                for i, v in enumerate(args):
+                    # Add run-specific parameter values
+                    process_param_val = self.crate.add(
+                        ContextEntity(
+                            self.crate,
+                            "#process-run-arg" + str(i+1),
+                            properties={
+                                "@type": "PropertyValue",
+                                "name": "arg" + str(i+1),
+                                "value": v,
+                            },
+                        )
+                    )
+                    proc_run["object"] += [{"@id": process_param_val.id}]
+
+        return proc_run
