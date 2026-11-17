@@ -3,9 +3,11 @@ This class allows to create and writes a full crate directory containing ro-crat
 plus payload files (workflow, helper scripts, provenance and output files).
 
 Error handling:
-    All errors detected by this module are raised as  a WorkflowCrateError.
-    Optional inputs that are not provided are skipped, while inputs that are 
+    All errors detected by this module are raised as a WorkflowCrateError.
+    Optional inputs that are not provided are skipped, while inputs that are
     provided as invalid will raise an error.
+    Non-blocking issues (e.g. ignored arguments) are reported as warnings
+    through the module logger.
 
 Install the dependency first:
     pip install rocrate roc-validator requests
@@ -149,7 +151,7 @@ class WorkflowCrateDemo:
         }
 
     def _add_environment(self, docker_spec, license):
-        if not docker_spec or not license:
+        if not docker_spec:
             return None
 
         res = self._get_dockerhub_info(docker_spec)
@@ -301,17 +303,21 @@ class WorkflowCrateDemo:
         process_name=None,
         process_description=None,
     ):
-        # Check if wf_path exists and it is a json
+        # Check if process_path exists and it is a Python script
         xarray_script = self._check_file(process_path)
+        file_type = self._get_mimetype(xarray_script)
+        if file_type != "text/x-python":
+            raise WorkflowCrateError(
+                f"Process script must be a Python file: {xarray_script}"
+            )
 
         # Define Xarray language (simple python)
-        file_type = self._get_mimetype(xarray_script)
         _, file_name = os.path.split(xarray_script)
         xarray_lang = self._add_language(file_type)
 
         # Add the workflow itself
         process = self.crate.add_file(
-            process_path,
+            xarray_script,
             dest_path="process/process.py",
             properties={
                 "@type": ["File", "SoftwareSourceCode"],
@@ -345,7 +351,15 @@ class WorkflowCrateDemo:
         start,
         end,
     ):
-        proc_args = " ".join(shlex.split(process_command)[2:])
+        # Split process command to extract argument, if any
+        # For the PoC we assume someting like python process.py arguments
+        try:
+            args = shlex.split(process_command)[2:]
+        except (ValueError, AttributeError) as e:
+            raise WorkflowCrateError(
+                f"Invalid process command {process_command!r}: {e}"
+            ) from e
+
         proc_run = self.crate.add(
             ContextEntity(
                 self.crate,
@@ -356,7 +370,7 @@ class WorkflowCrateDemo:
                     "instrument": [
                         {"@id": process.id},
                     ],
-                    "description": "python process/process.py" + proc_args,
+                    "description": shlex.join(["python", "process/process.py", *args]),
                 },
             )
         )
@@ -381,7 +395,11 @@ class WorkflowCrateDemo:
             config_path = self._check_file(config_file)
             _, file_name = os.path.split(config_path)
             file_type = self._get_mimetype(config_path)
-            print(config_path)
+            if args:
+                logger.warning(
+                    "Command line arguments ignored since config_file is provided: %s",
+                    args,
+                )
             config = self.crate.add_file(
                 config_path,
                 dest_path="process/" + file_name,
@@ -394,10 +412,7 @@ class WorkflowCrateDemo:
             )
             proc_run["object"] = {"@id": config.id}
         else:
-            # Split process command to extract argument, if any
-            # For the PoC we assume someting like python process.py arguments 
-            args = shlex.split(process_command)[2:]
-            if len(args) > 0:
+            if args:
                 proc_run["object"] = []
                 for i, v in enumerate(args):
                     # Add run-specific parameter values
@@ -541,11 +556,12 @@ class WorkflowCrateDemo:
         return out_list, output_files
 
     def _add_organization(self, name, url):
-        if not name or not url:
-            logger.warning(
-                "Organization ignored: both name and url are required"
-            )
+        if not name and not url:
             return None
+        if not name or not url:
+            raise WorkflowCrateError(
+                "Both organization name and url are required"
+            )
 
         org = self.crate.add(
             ContextEntity(
@@ -564,20 +580,21 @@ class WorkflowCrateDemo:
     def _add_license(self, license_id):
         try:
             license = LICENSES[license_id]
-            license_entity = self.crate.add(ContextEntity(
-                self.crate, 
-                f"https://spdx.org/licenses/{license_id}.html",
-                properties={
-                    "@type": "CreativeWork",
-                    "description": license.name,
-                    "name": license_id,
-                },
-            ))
-            return license_entity 
-        except (KeyError) as e:
+        except KeyError as e:
             raise WorkflowCrateError(
-                f"Invalid license id {license_id}: {e}"
+                f"Invalid SPDX license id: {license_id!r}"
             ) from e
+
+        license_entity = self.crate.add(ContextEntity(
+            self.crate,
+            f"https://spdx.org/licenses/{license_id}.html",
+            properties={
+                "@type": "CreativeWork",
+                "description": license.name,
+                "name": license_id,
+            },
+        ))
+        return license_entity
 
 
     def _add_language(self, file_type):
@@ -710,6 +727,8 @@ class WorkflowCrateDemo:
                     )
                 )
             )
+        else:
+            raise WorkflowCrateError(f"RO-Crate profile not supported: {profile}")
 
         return schemas
 
@@ -754,6 +773,12 @@ class WorkflowCrateDemo:
         if hpda_application == "ophidia":
             code_license_id = "GPL-3.0-only"
             rocrate_profile = "workflow-run-crate"
+            ignored_args = {
+                "process_name": process_name,
+                "process_description": process_description,
+                "config_file": config_file,
+                "process_command": process_command,
+            }
         elif hpda_application == "xarray":
             code_license_id = "GPL-3.0-only"
             rocrate_profile = "process-run-crate"
@@ -761,10 +786,19 @@ class WorkflowCrateDemo:
                 raise WorkflowCrateError(
                     f"In case of: {hpda_application}, process_command argument must be provided"
                 )
+            ignored_args = {"args_val": args_val}
         else:
             raise WorkflowCrateError(
                 f"HPDA application type not supported: {hpda_application}"
             )
+
+        for arg_name, arg_value in ignored_args.items():
+            if arg_value:
+                logger.warning(
+                    "Argument %s is ignored for %s application",
+                    arg_name,
+                    hpda_application,
+                )
 
         # Define ROCrate object
         new_crate = cls(ROCrate(version="1.3"))
