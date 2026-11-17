@@ -3,7 +3,7 @@ This class allows to create and writes a full crate directory containing ro-crat
 plus payload files (workflow, helper scripts, provenance and output files).
 
 Error handling:
-    All errors detected by this module are raised as a WorkflowCrateError.
+    All errors detected by this module are raised as a HPDACrateDemo.
     Optional inputs that are not provided are skipped, while inputs that are
     provided as invalid will raise an error.
     Non-blocking issues (e.g. ignored arguments) are reported as warnings
@@ -34,21 +34,21 @@ logger = logging.getLogger(__name__)
 
 PROV_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
-class WorkflowCrateError(Exception):
+class HPDACrateError(Exception):
     """Exception for all errors raised while building/handling the workflow crate."""
 
-class WorkflowCrateDemo:
+class HPDACrateDemo:
     @staticmethod
     def _check_file(file_path):
         file_path = os.path.abspath(file_path)
         if not os.path.isfile(file_path):
-            raise WorkflowCrateError(f"File not found: {file_path}")
+            raise HPDACrateDemo(f"File not found: {file_path}")
         return file_path
 
     def _check_json_file(self, json_path):
         json_path = self._check_file(json_path)
         if self._get_mimetype(json_path) != "application/json":
-            raise WorkflowCrateError(f"File not a JSON: {json_path}")
+            raise HPDACrateDemo(f"File not a JSON: {json_path}")
         return json_path
 
     @staticmethod
@@ -57,7 +57,7 @@ class WorkflowCrateDemo:
             with open(json_path, "r") as j:
                 return json.load(j)
         except (OSError, json.JSONDecodeError) as e:
-            raise WorkflowCrateError(f"Cannot read JSON from {json_path}: {e}") from e
+            raise HPDACrateDemo(f"Cannot read JSON from {json_path}: {e}") from e
 
     @staticmethod
     def _as_path_list(paths, path_type):
@@ -66,7 +66,7 @@ class WorkflowCrateDemo:
             return [paths]
         if isinstance(paths, (list, tuple)):
             return list(paths)
-        raise WorkflowCrateError(
+        raise HPDACrateDemo(
             f"{path_type} must be a path or a list of paths, got {type(paths).__name__}"
         )
 
@@ -84,11 +84,11 @@ class WorkflowCrateDemo:
                 for a in activities
             ]
         except (KeyError, TypeError, ValueError, AttributeError) as e:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Invalid W3C-PROV file {prov_path}: {e!r}"
             ) from e
         if not activities:
-            raise WorkflowCrateError(f"No activities found in {prov_path}")
+            raise HPDACrateDemo(f"No activities found in {prov_path}")
 
         return min(starts), max(ends)
 
@@ -120,7 +120,7 @@ class WorkflowCrateDemo:
         base_url = "https://hub.docker.com"
         m = re.search(r"([^/]+)/([^/:]+)(?::(.+))?$", docker_spec)
         if not m:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Invalid Docker image spec: {docker_spec!r} (expected namespace/repo[:tag])"
             )
         namespace, repo, tag = m.group(1), m.group(2), m.group(3) or "latest"
@@ -138,7 +138,7 @@ class WorkflowCrateDemo:
             repo_info = repo_resp.json()
             tag_info = tag_resp.json()
         except (requests.RequestException, ValueError) as e:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Docker Hub lookup failed for {docker_spec}: {e}"
             ) from e
 
@@ -204,7 +204,7 @@ class WorkflowCrateDemo:
             # Abstract should follow format: "<description>$<arg1 description>$<arg2 description>..."
             description, *args_def = abstract.split("$")
         except (KeyError, TypeError, AttributeError) as e:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Invalid Ophidia workflow file {wf_file}: {e!r}"
             ) from e
 
@@ -307,7 +307,7 @@ class WorkflowCrateDemo:
         xarray_script = self._check_file(process_path)
         file_type = self._get_mimetype(xarray_script)
         if file_type != "text/x-python":
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Process script must be a Python file: {xarray_script}"
             )
 
@@ -356,7 +356,7 @@ class WorkflowCrateDemo:
         try:
             args = shlex.split(process_command)[2:]
         except (ValueError, AttributeError) as e:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Invalid process command {process_command!r}: {e}"
             ) from e
 
@@ -447,7 +447,7 @@ class WorkflowCrateDemo:
         n_params = len(args_list or [])
         n_values = len(args_val_list or [])
         if n_params != n_values:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"The workflow defines {n_params} argument(s) but {n_values} value(s) were provided"
             )
 
@@ -559,7 +559,7 @@ class WorkflowCrateDemo:
         if not name and not url:
             return None
         if not name or not url:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 "Both organization name and url are required"
             )
 
@@ -581,7 +581,7 @@ class WorkflowCrateDemo:
         try:
             license = LICENSES[license_id]
         except KeyError as e:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Invalid SPDX license id: {license_id!r}"
             ) from e
 
@@ -728,7 +728,7 @@ class WorkflowCrateDemo:
                 )
             )
         else:
-            raise WorkflowCrateError(f"RO-Crate profile not supported: {profile}")
+            raise HPDACrateDemo(f"RO-Crate profile not supported: {profile}")
 
         return schemas
 
@@ -765,7 +765,7 @@ class WorkflowCrateDemo:
         """Build a Workflow Run RO-Crate from the given arguments.
 
         Raises:
-            WorkflowCrateError: if any input is invalid.
+            HPDACrateDemo: if any input is invalid.
         """
 
         # Define default license entities and RO-Crate profiles
@@ -783,12 +783,12 @@ class WorkflowCrateDemo:
             code_license_id = "GPL-3.0-only"
             rocrate_profile = "process-run-crate"
             if not process_command:
-                raise WorkflowCrateError(
+                raise HPDACrateDemo(
                     f"In case of: {hpda_application}, process_command argument must be provided"
                 )
             ignored_args = {"args_val": args_val}
         else:
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"HPDA application type not supported: {hpda_application}"
             )
 
@@ -898,22 +898,22 @@ class WorkflowCrateDemo:
         """Load an existing RO-Crate (directory or zip).
 
         Raises:
-            WorkflowCrateError: if the crate cannot be loaded.
+            HPDACrateDemo: if the crate cannot be loaded.
         """
         try:
             return cls(ROCrate(rocrate_path))
         except (OSError, ValueError, KeyError) as e:
-            raise WorkflowCrateError(f"Cannot load RO-Crate from {rocrate_path}: {e}") from e
+            raise HPDACrateDemo(f"Cannot load RO-Crate from {rocrate_path}: {e}") from e
 
     def write_crate(self, rocrate_path="test-crate", compressed=False):
         """Write the crate to a directory, or to <rocrate_path>.zip if compressed.
 
         Raises:
-            WorkflowCrateError: if rocrate_path points to an existing file or if writing fails.
+            HPDACrateDemo: if rocrate_path points to an existing file or if writing fails.
         """
         full_path = os.path.abspath(rocrate_path)
         if os.path.isfile(full_path):
-            raise WorkflowCrateError(
+            raise HPDACrateDemo(
                 f"Crate path is an existing file: {full_path}"
             )
 
@@ -931,7 +931,7 @@ class WorkflowCrateDemo:
                     os.path.join(full_path, "ro-crate-metadata.json"),
                 )
         except OSError as e:
-            raise WorkflowCrateError(f"Cannot write crate to {full_path}: {e}") from e
+            raise HPDACrateDemo(f"Cannot write crate to {full_path}: {e}") from e
 
     def show_all_entities(self):
         """Print the whole list of entities in crate."""
@@ -946,11 +946,11 @@ class WorkflowCrateDemo:
         """Return the properties of an entity.
 
         Raises:
-            WorkflowCrateError: if entity_id is not in the crate.
+            HPDACrateDemo: if entity_id is not in the crate.
         """
         e = self.crate.dereference(entity_id)
         if e is None:
-            raise WorkflowCrateError(f"Entity not found in crate: {entity_id}")
+            raise HPDACrateDemo(f"Entity not found in crate: {entity_id}")
         return e.properties()
 
     def show_environment(self):
@@ -972,12 +972,12 @@ class WorkflowCrateDemo:
             True if the crate is valid, False otherwise.
 
         Raises:
-            WorkflowCrateError: if the metadata file is missing or unreadable.
+            HPDACrateDemo: if the metadata file is missing or unreadable.
         """
         # First check JSON
         filename = os.path.join(path, "ro-crate-metadata.json")
         if not os.path.isfile(filename):
-            raise WorkflowCrateError(f"Metadata file not found: {filename}")
+            raise HPDACrateDemo(f"Metadata file not found: {filename}")
         try:
             with open(filename) as file:
                 json.load(file)
@@ -985,7 +985,7 @@ class WorkflowCrateDemo:
             logger.warning("RO-Crate Metadata JSON is invalid: %s", e)
             return False
         except OSError as e:
-            raise WorkflowCrateError(f"Cannot read {filename}: {e}") from e
+            raise HPDACrateDemo(f"Cannot read {filename}: {e}") from e
         logger.info("RO-Crate Metadata JSON is valid")
 
         settings = services.ValidationSettings(
