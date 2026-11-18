@@ -18,6 +18,7 @@ Install the dependencies first:
     pip install rocrate roc-validator requests spdx_license_list
 """
 
+import hashlib
 import json
 import logging
 import mimetypes
@@ -38,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 # Register MIME types not known by default (used by _get_mimetype)
 mimetypes.add_type("application/x-netcdf", ".nc")
+mimetypes.add_type("application/toml", ".toml")
 
 PROV_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
@@ -462,8 +464,8 @@ class HPDACrateDemo:
         """Print the URL of the Docker image used for the workflow/process run, if defined."""
         for e in self.crate.get_entities():
             if e.type == "ContainerImage":
-                if e.url:
-                    print("Get Docker image from: " + e.url)
+                if e.identifier:
+                    print("Pull the Docker image with: docker pull " + e.identifier)
                 else:
                     print("No Docker image URL defined in RO-Crate")
                 return
@@ -508,6 +510,24 @@ class HPDACrateDemo:
     def _get_mimetype(filename):
         mime, _ = mimetypes.guess_type(filename)
         return mime or "application/octet-stream"
+
+    @staticmethod
+    def _get_checksum_and_size(file_path, chunk_size=1024 * 1024):
+        """Compute the SHA-256 checksum and the size in bytes of a file.
+
+        Raises:
+            HPDACrateError: if the file cannot be read.
+        """
+        sha256 = hashlib.sha256()
+        size = 0
+        try:
+            with open(file_path, "rb") as f:
+                while chunk := f.read(chunk_size):
+                    sha256.update(chunk)
+                    size += len(chunk)
+        except OSError as e:
+            raise HPDACrateError(f"Cannot read {file_path}: {e}") from e
+        return sha256.hexdigest(), size
 
     def _add_crate_file(self, source_path, dest_path, properties):
         """Add a file to the crate. If fails if dest_path is already used by another file.
@@ -779,12 +799,17 @@ class HPDACrateDemo:
                 f"Docker Hub lookup failed for {docker_spec}: {e}"
             ) from e
 
+        digest = tag_info.get("digest")
+        if not digest:
+            raise HPDACrateError(f"No digest found on Docker Hub for {docker_spec}")
+
         return {
-            "url": f"{base_url}/{namespace}/{repo}:{tag}",
+            "url": f"{base_url}/r/{namespace}/{repo}",
+            "pull_ref": f"docker.io/{namespace}/{repo}@{digest}", 
             "image_name": f"{namespace}/{repo}",
             "description": repo_info.get("description"),
             "tag": tag_info.get("name"),
-            "digest": tag_info.get("digest"),
+            "digest": digest.removeprefix("sha256:"),
         }
 
     def _add_environment(self, docker_spec, code_license):
@@ -801,6 +826,7 @@ class HPDACrateDemo:
                     "name": res["image_name"],
                     "tag": res["tag"],
                     "registry": "docker.io",
+                    "identifier": res["pull_ref"],
                     "description": res["description"],
                     "license": {"@id": code_license.id},
                     "sha256": res["digest"],
@@ -925,6 +951,8 @@ class HPDACrateDemo:
                 )
             )
             output_params.append(output_param)
+            # Checksum and size allow to verify the outputs of a re-run
+            output_sha256, output_size = self._get_checksum_and_size(output_path)
             output_file = self._add_crate_file(
                 output_path,
                 dest_path="data/" + file_name,
@@ -932,6 +960,8 @@ class HPDACrateDemo:
                     "name": file_name,
                     "description": f"Result {i + 1} of the {run_type} run.",
                     "encodingFormat": mime_type,
+                    "sha256": output_sha256,
+                    "contentSize": str(output_size),
                     "exampleOfWork": {"@id": output_param.id},
                 },
             )
@@ -1087,6 +1117,7 @@ class HPDACrateDemo:
                     "instrument": [
                         {"@id": workflow.id},
                     ],
+                    "actionStatus": "CompletedActionStatus", # We assume to store only completed workflows
                 },
             )
         )
@@ -1209,7 +1240,8 @@ class HPDACrateDemo:
                     "instrument": [
                         {"@id": process.id},
                     ],
-                    "description": shlex.join(["python", "process/process.py", *args]),
+                    "description": shlex.join(["python", "process.py", *args]),
+                    "actionStatus": "CompletedActionStatus", # We assume to store only completed processes
                 },
             )
         )
