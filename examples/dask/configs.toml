@@ -91,6 +91,7 @@
         name = "DataLoader"
         engine = 'netcdf4'
 
+# Zarr v3
 #[[configs]]
 #[configs.task]
 #    class = "TropicalTask"

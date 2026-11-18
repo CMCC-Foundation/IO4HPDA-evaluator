@@ -1,4 +1,4 @@
-# Run from examples/dask:  ../../IO4HPDA/.venv/bin/python dask_fdo_workflow.py [fdo.toml]
+# Run from examples/dask:  python dask_fdo_workflow.py [fdo.toml]
 
 [global_config]
 
@@ -45,12 +45,6 @@
 [configs.dataset]
     format = "NetCDF v4 (FDO download)"
     [configs.dataset.loader]
+        # access = "remote" reads the hrefs in place through netcdf-c byte ranges (#mode=bytes) instead of downloading.
         access = "download"
         download_path = "experiment/fdo"
-
-# xarray reads the hrefs through netcdf-c byte ranges (#mode=bytes).
-#[[configs]]
-#[configs.dataset]
-#    format = "NetCDF v4 (FDO remote)"
-#    [configs.dataset.loader]
-#        access = "remote"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # Run from examples/dask (the configuration path is relative):
-#   ../../IO4HPDA/.venv/bin/python dask_fdo_workflow.py [fdo.toml]
+#   python dask_fdo_workflow.py [fdo.toml]
 import sys
 
 from dask_extensions import ESiWACEFramework

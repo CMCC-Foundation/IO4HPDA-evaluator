@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # Run from examples/dask (the configuration path is relative):
-#   ../../IO4HPDA/.venv/bin/python dask_compression_workflow.py [compression_fdo.toml]
+#   python dask_compression_workflow.py [compression_fdo.toml]
 import sys
 
 from dask_extensions import ESiWACEFramework

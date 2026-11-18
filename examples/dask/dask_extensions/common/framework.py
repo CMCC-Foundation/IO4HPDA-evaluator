@@ -131,8 +131,8 @@ class ESiWACEFramework(IO4HPDAFramework):
         final_columns = KEY_COLUMNS + TARGET_CORES
         pivot_df = pivot_df[final_columns]
 
-        # If the CSV exists (an earlier run, e.g. one killed by the LSF runtime limit) keep its rows
-        # and update only the cells measured by this run; new rows are appended.
+        # If the CSV already exists (e.g. from an interrupted run), keep its rows, update only the cells
+        # measured by this run and append new rows.
         cells = _load_csv_cells(output_filename)
         if cells is None:
             print(f"[!] '{output_filename}' does not have the header of this framework: "

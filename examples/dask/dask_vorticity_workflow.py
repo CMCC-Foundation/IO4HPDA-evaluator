@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # Run from examples/dask (the configuration path is relative):
-#   ../../IO4HPDA/.venv/bin/python dask_vorticity_workflow.py [vorticity.toml]
+#   python dask_vorticity_workflow.py [vorticity.toml]
 import sys
 
 from dask_extensions import ESiWACEFramework
