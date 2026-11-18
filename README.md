@@ -163,3 +163,7 @@ The [`examples/`](examples) directory shows complete workflows.
 ## License
 
 MIT, see [`LICENSE`](LICENSE).
+
+## Ackwnowledgment
+This software has been mainly developed in the context of the [ESiWACE3](https://www.esiwace.eu) project
+ESIWACE3 has received funding from the European High Performance Computing Joint Undertaking (EuroHPC JU) and the European Union (EU) under grant agreement No. 101093054
