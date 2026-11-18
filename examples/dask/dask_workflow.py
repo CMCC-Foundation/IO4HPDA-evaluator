@@ -1,4 +1,4 @@
-from dask_extensions.dask_framework import ESiWACEFramework
+from dask_extensions import ESiWACEFramework
 
 framework = ESiWACEFramework(name='ESiWACE3', tasks=[])
 

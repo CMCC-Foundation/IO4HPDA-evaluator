@@ -1,0 +1,70 @@
+# Run from examples/dask (the configuration path is relative):
+#   python dask_vorticity_workflow.py vorticity_fdo.toml
+#
+# CMIP6 psl/uas/vas discovered through FDO, one STAC query per variable (the FDO library caps every
+# search at a single item).
+
+[global_config]
+
+[global_config.output]
+    csv = "experiment/results_vorticity_fdo.csv"
+
+[global_config.task]
+    class = "VorticityTask"
+    name = "VorticityFDO"
+    [global_config.task.kwargs]
+        pressure_variable = "psl"
+        u_variable = "uas"
+        v_variable = "vas"
+        output_pressure_variable = "msl"
+        output_variable = "vo_10m"
+        lat_range = "0:70"
+        lon_range = "100:320"
+        new_grid = "r220x70"
+        regrid = true
+        regrid_method = "conservative_normed"
+        derivative = "gradient"
+        engine = "netcdf4"
+        output_dtype = "float32"
+        output_path = "experiment/vorticity_fdo_r220x70.nc"
+
+[global_config.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [global_config.environment.kwargs]
+        cores = 4
+        local = true
+        memory_limit = "8G"
+        nodes = 1
+        local_directory = './dask_temp'
+
+[global_config.dataset]
+    chunk_layout = "native"
+    chunk_size = "N/A"
+    chunk_number = "N/A"
+    [global_config.dataset.loader]
+        class = "DaskFDODataLoader"
+        name = "FDODataLoader"
+        engine = "netcdf4"
+        catalog = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae"
+        collection = "cmip6"
+        filetype = "nc"
+        institution = "CMCC"
+        model = "CMCC-ESM2"
+        experiment = "ssp245"
+        frequency = "day"
+        variant_label = "r1i1p1f1"   # pin the member: one query per variable would
+                                     # otherwise be free to pick a different one each time
+        variable = ["psl", "uas", "vas"]
+        max_items = 1                # first asset of each variable; truncation happens after the download
+        merge_join = "exact"
+        [global_config.dataset.loader.chunks]
+            time = 365
+
+[[configs]]
+[configs.dataset]
+    format = "NetCDF v4 (FDO download, psl+uas+vas)"
+    [configs.dataset.loader]
+        # access = "remote" reads the hrefs in place through netcdf-c byte ranges (#mode=bytes) instead of downloading.
+        access = "download"
+        download_path = "experiment/fdo"

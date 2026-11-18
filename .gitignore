@@ -207,3 +207,12 @@ marimo/_lsp/
 __marimo__/
 .DS_Store
 .idea
+
+# Others
+*.json
+fdo-application
+*.md
+
+# Run output of the Dask/xarray examples (generated datasets, results, written NetCDF)
+examples/dask/experiment/
+
