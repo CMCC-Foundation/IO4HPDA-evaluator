@@ -2,8 +2,7 @@
 
 IO4HPDA is a small Python framework to benchmark I/O-heavy analysis workflows on climate data.
 
-You describe a benchmark in a TOML file. IO4HPDA builds the pieces, runs the task a few times, measures the time of
-each run, and saves the results in a JSON file.
+You describe a benchmark in a TOML file. IO4HPDA builds the pieces, runs the task a few times, measures the time of each run, and saves the results in a JSON file.
 
 ## Installation
 
@@ -162,7 +161,9 @@ The [`examples/`](examples) directory shows complete workflows.
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE).
+Copyright (C) 2026 CMCC Foundation
+
+Licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later), see [`LICENSE`](LICENSE).
 
 ## Ackwnowledgment
 This software has been mainly developed in the context of the [ESiWACE3](https://www.esiwace.eu) project
