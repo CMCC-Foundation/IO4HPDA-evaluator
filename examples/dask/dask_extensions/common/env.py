@@ -9,7 +9,6 @@ class DaskEnv(IO4HPDAEnvironment):
         self.nodes = kwargs['nodes']
         self.n_threads = 1
         self.cores = kwargs['cores']
-        # self.local_memory_limit = f'{120//self.cores}GB'
         self.memory_limit = kwargs['memory_limit']
         self.dask_cluster = None
         self.local_directory = kwargs['local_directory']
@@ -23,22 +22,22 @@ class DaskEnv(IO4HPDAEnvironment):
                 local_directory=self.local_directory,
             )
         else:
+            # Set queue, project, walltime and directories for your LSF system.
             return LSFCluster(
-                queue='p_short',
-                project='0603',
+                queue='<LSF_QUEUE>',
+                project='<LSF_PROJECT>',
                 cores=self.cores,  # BSUB -n
                 memory=self.memory_limit,  # BSUB -M (total memory per worker)
                 use_stdin=True,
                 n_workers=1,
-                shared_temp_directory='/work/cmcc/gt31923/dask/shared',
-                log_directory='/users_home/cmcc/gt31923/benchmark_zarr/logs',
-                walltime='02:00',
+                shared_temp_directory='<SHARED_TEMP_DIR>',
+                log_directory='<LOG_DIR>',
+                walltime='<HH:MM>',
                 processes=self.cores,  # Dask number of process per Worker
                 job_extra_directives=["-x"]  # BSUB extras flag
             )
 
     def setup(self, **config):
-        # config override from config file if set
         if config != {}:
             self.cores = config['cores']
             self.nodes = config['nodes']

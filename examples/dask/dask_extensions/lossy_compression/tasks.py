@@ -1,10 +1,9 @@
 """Tropical nights, temporal and spatial resampling on the stores written by LossyCompressionTask
 (lossless or SZ3).
 
-TropicalTaskFDO reads the variable as it is. An SZ3 store holds the plain SZ3 approximation
-under the variable name and the safeguards correction under '<variable>_sg': TropicalTaskFDO
-alone would count nights on the uncorrected approximation, and would never read or apply the
-correction. The same goes for the resampling tasks of the local extension.
+TropicalTaskFDO and the resampling tasks of the local extension read the variable as it is. An
+SZ3 store holds the plain SZ3 approximation under the variable name and the safeguards
+correction under '<variable>_sg'; the tasks here can read the correction and apply it.
 """
 
 import importlib.util
@@ -21,21 +20,17 @@ def _import_hdf5plugin():
 class TropicalTaskCompressed(TropicalTaskFDO):
     """TropicalTaskFDO on lossless or SZ3 stores, optionally with the safeguards applied.
 
-    safeguarded = true  reads `ds.safeguarded[variable]` instead of `ds[variable]`: the SZ3
-                        decode, the read of '<variable>_sg' and the application of the
-                        correction, i.e. what a user relying on the guarantee pays. The
-                        count then equals the lossless one. Requires `threads`: the
-                        Safeguards object (with a QoI) can be pickled but not unpickled by
-                        the worker processes of DaskEnv.
+    safeguarded = true  reads `ds.safeguarded[variable]` instead of `ds[variable]`: SZ3 decode,
+                        read of '<variable>_sg' and application of the correction. Requires
+                        `threads`: the worker processes cannot unpickle the Safeguards object.
     correction = path   the ancillary file with '<variable>_sg' that LossyCompressionTask writes
-                        next to the SZ3 file ('<variable>_sz3_sg.nc' or '.zarr'). It is merged into
-                        the dataset before the timed run, with the engine of the loader. Without
-                        it the correction is expected inside the dataset itself (stores written
-                        by the first version of LossyCompressionTask).
-    threads = N         runs the computation on a thread scheduler with N threads. Needed for
-                        Zarr SZ3 stores too: the Sz3 codec cannot be pickled to the worker
-                        processes. On NetCDF, HDF5 reads are serialized by a lock, so N
-                        threads read like one core: compare only with other thread runs.
+                        next to the SZ3 file ('<variable>_sz3_sg.nc' or '.zarr'), merged into the
+                        dataset before the timed run with the engine of the loader. Requires
+                        safeguarded = true. Without `correction`, '<variable>_sg' must already be
+                        in the dataset.
+    threads = N         runs on a thread scheduler with N threads. Needed for Zarr SZ3 stores: the
+                        Sz3 codec cannot be pickled to the worker processes. On NetCDF, HDF5 reads
+                        are serialized by a lock, so the threads read like one core.
     threads = 0         uses the cluster of the environment (worker processes).
     """
 
@@ -107,21 +102,24 @@ class TropicalTaskCompressed(TropicalTaskFDO):
 class _CompressedStoreMixin:
     """Reads a lossless or SZ3 store written by LossyCompressionTask, optionally with the safeguards.
 
-    Put before a task class: the task is measured as it is, on `dataloader.data`. Same kwargs and
-    behaviour as TropicalTaskCompressed:
+    Goes before the task class in the bases; the task then runs on `dataloader.data`. Same kwargs
+    and behaviour as TropicalTaskCompressed:
 
-    safeguarded = true  runs the task on `ds.safeguarded`: the SZ3 decode, the read of
-                        '<variable>_sg' and the application of the correction, i.e. what a user
-                        relying on the guarantee pays. Requires `threads`.
-    correction = path   the ancillary file with '<variable>_sg' next to the SZ3 file
-                        ('<variable>_sz3_sg.nc' or '.zarr'), merged into the dataset before the
-                        timed run, with the engine of the loader.
-    threads = N         runs on a thread scheduler with N threads (the Sz3 codec cannot be
-                        pickled to the worker processes). On NetCDF, HDF5 reads are serialized by
-                        a lock, so N threads read like one core: compare only with other thread runs.
+    safeguarded = true  runs the task on `ds.safeguarded`: SZ3 decode, read of '<variable>_sg'
+                        and application of the correction. Requires `threads`: the worker
+                        processes cannot unpickle the Safeguards object.
+    correction = path   the ancillary file with '<variable>_sg' that LossyCompressionTask writes
+                        next to the SZ3 file ('<variable>_sz3_sg.nc' or '.zarr'), merged into the
+                        dataset before the timed run with the engine of the loader. Requires
+                        safeguarded = true. Without `correction`, '<variable>_sg' must already be
+                        in the dataset.
+    threads = N         runs on a thread scheduler with N threads. Needed for Zarr SZ3 stores: the
+                        Sz3 codec cannot be pickled to the worker processes. On NetCDF, HDF5 reads
+                        are serialized by a lock, so the threads read like one core.
     threads = 0         uses the cluster of the environment (worker processes).
 
-    Not an IO4HPDATask, so it is not registered: only the classes that combine it with a task are.
+    Not an IO4HPDATask, so it is not registered on its own: only the classes that combine it with
+    a task are.
     """
 
     def __init__(self, name, dataloader, **kwargs):

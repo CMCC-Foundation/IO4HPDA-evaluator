@@ -1,9 +1,8 @@
-"""Grid construction and conservative regridding for the vorticity workflow.
+"""Grid construction and conservative regridding (xESMF) for the vorticity workflow.
 
-Builds a CDO-style lonlat grid (a lat/lon range plus an 'rNNNxMMM' point count) and
-wraps xESMF for the conservative regrid this module is named after. `xesmf` is
-imported lazily, only inside `conservative_regrid`, so importing this module -- and
-therefore `dask_extensions` -- never requires xesmf to be installed.
+Builds a CDO-style lonlat grid from a lat/lon range and an 'rNNNxMMM' size. `xesmf` is
+imported lazily inside `conservative_regrid`, so importing this module does not
+require it.
 """
 
 import numpy as np
@@ -77,15 +76,13 @@ def conservative_regrid(data, source_grid, target_grid, method='conservative_nor
     """Conservative regrid of `data` (already matching `source_grid`'s lat/lon) onto
     `target_grid`, via xESMF.
 
-    `method='conservative_normed'` matches cdo remapcon's default fracarea
-    normalisation (sum(w*v) / sum(w)); plain 'conservative' divides by the destination
-    cell area instead (ESMF's DSTAREA) and under-reports partially covered cells --
-    which this grid has at its outer edge, where the source subset ends short of the
-    target's last cell. `periodic=False` because the longitude range is not a full
-    circle. `keep_attrs=True` because xESMF's own default drops the standard_name /
-    long_name / units the caller just set on the vorticity field.
+    `method='conservative_normed'` normalises by the covered fraction of each destination
+    cell (as cdo remapcon: sum(w*v) / sum(w)), so partially covered edge cells are not
+    under-reported; plain 'conservative' divides by the destination cell area (ESMF
+    DSTAREA) instead. `periodic=False` because the longitude range is not a full circle.
+    `keep_attrs=True` keeps standard_name / long_name / units, which xESMF drops by default.
     """
-    import xesmf as xe  # lazy: absent from the plain pip venv, present only where ESMF is installed
+    import xesmf as xe  # lazy: optional dependency, requires an ESMF installation
 
     regridder = xe.Regridder(source_grid, target_grid, method=method, periodic=False)
     regridded = regridder(data, keep_attrs=True)

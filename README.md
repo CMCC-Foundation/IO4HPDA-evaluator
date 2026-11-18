@@ -153,8 +153,8 @@ The [`examples/`](examples) directory shows complete workflows.
   vorticity, FDO input data, lossy compression). Install the `dask` extra, then run
   `python dask_workflow.py` from that directory. Other workflows need more extras (see the table above). Check the
   dataset size and the number of cores in the TOML files before running on a small machine. With `local = true` the
-  Dask cluster runs on your machine; with `local = false` it is submitted to LSF, and the queue, project and paths in
-  `dask_extensions/common/env.py` are set for CMCC's Juno cluster, so change them for your system.
+  Dask cluster runs on your machine; with `local = false` it is submitted to LSF. Replace the placeholder queue,
+  project, walltime and directories in `dask_extensions/common/env.py` with the values for your system.
 - [`examples/ophidia/`](examples/ophidia): the same kind of workloads on Ophidia. Install the `ophidia` extra, then run
   `python ophidia_workflow.py <server> <config>`. See [`examples/ophidia/README.md`](examples/ophidia/README.md) for the
   FDO variant.

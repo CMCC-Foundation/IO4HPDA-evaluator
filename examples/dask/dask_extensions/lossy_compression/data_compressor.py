@@ -94,28 +94,22 @@ def _parse_chunk_layout(value):
 class LossyCompressionTask(IO4HPDATask):
     """Compress a variable with SZ3 and compare it with the original data.
 
-    The data is read from `self.dataloader.data` (a DaskDataLoader on a NetCDF file or a Zarr
-    store) and streamed: it is never loaded in memory as a whole. It is rechunked to the
-    `chunk_layout` of the dataset section, in the syntax of configs.toml (for instance
-    "146, 192, 288", over the dimensions of the variable with time first), and for each of
-    `formats` (NetCDF and Zarr v2):
+    The data of `self.dataloader.data` (a DaskDataLoader on a NetCDF file or a Zarr store) is
+    streamed, never loaded in memory as a whole, and rechunked to the `chunk_layout` of the
+    dataset section (for instance "146, 192, 288", time first). For each of `formats`
+    (NetCDF and Zarr v2) it:
 
       1. writes the data losslessly (reference, unless write_lossless = false) and with SZ3;
-      2. reads the SZ3 file back and computes the safeguards correction against the original:
-         every value keeps its first `decimals` decimal digits (the value rounded to that
-         many decimals is identical to the original, whatever comes after is discarded) and,
-         with sign_safeguard = true, stays on the same side of `threshold`, which the rounding
-         alone does not guarantee (with 20 degC this is what keeps a tropical-nights count
-         unchanged: the count itself is not computed here, see TropicalTaskCompressed);
-      3. writes the correction to an ancillary file next to the SZ3 file
-         (`<variable>_sz3_sg`), so that the size on disk of the SZ3 stream and the size of
-         the correction can be told apart, and reads the two files back through `.safeguarded`;
-      4. prints the sizes (reference, SZ3 file, correction file), how many values keep their
-         rounded value, and the errors.
+      2. reads the SZ3 file back and computes the safeguards correction: the value rounded to
+         `decimals` decimals is unchanged and, with sign_safeguard = true, every value stays
+         on the same side of `threshold`;
+      3. writes the correction to an ancillary file `<variable>_sz3_sg` next to the SZ3 file,
+         so that the sizes can be told apart, and reads both back through `.safeguarded`;
+      4. prints the sizes, how many values keep their rounded value, and the errors.
 
     Every dimension of the window must be a multiple of its chunk: Zarr pads partial edge
     chunks with NaN, which SZ3 rejects. The computations run on a thread scheduler in this
-    process (`threads` of them), not on the worker processes of the environment.
+    process (`threads`), not on the worker processes of the environment.
     """
 
     def __init__(self, name, dataloader, **kwargs):
@@ -123,8 +117,7 @@ class LossyCompressionTask(IO4HPDATask):
         self.variable = kwargs.get('variable', 'tasmin')
         # degC; the sign safeguard keeps every value on the side of it it started on
         self.threshold = float(kwargs.get('threshold', 20.0))
-        # Only meaningful when a threshold on the values is what the result depends on
-        # (tropical nights); a mean, as in the resampling tasks, does not need it.
+        # Only needed when the result depends on a threshold on the values (e.g. tropical nights).
         self.sign_safeguard = bool(kwargs.get('sign_safeguard', True))
         # 'start:end' (inclusive), or '' for the whole time axis
         self.time_window = kwargs.get('time_window', '2015-01-01:2015-12-31')
@@ -140,14 +133,12 @@ class LossyCompressionTask(IO4HPDATask):
             raise ValueError(f"'decimals' must be >= 0, got {self.decimals}")
         # SZ3 absolute tolerance, independent of `decimals`: the rounded value is guaranteed by the
         # QoI safeguard, so eb only trades the size of the SZ3 stream against that of the correction.
-        # Default: half a unit of the last kept digit. Measured on a synthetic field, a wider or a
-        # narrower tolerance both give a larger SZ3 stream plus correction.
+        # Default: half a unit of the last kept digit.
         self.eb = float(kwargs.get('eb', 0.5 * 10 ** -self.decimals))
         if self.eb <= 0:
             raise ValueError(f"'eb' must be > 0, got {self.eb}")
         self.output_dir = kwargs.get('output_dir', 'experiment/compression')
-        # The lossless copy is the reference of the sizes; when the input itself is the reference
-        # it only costs time and disk, and the raw size of the data is used instead.
+        # Lossless copy used as size reference; if false, the raw size of the data is used instead.
         self.write_lossless = bool(kwargs.get('write_lossless', True))
         formats = kwargs.get('formats', list(_FORMATS))
         self.formats = [formats] if isinstance(formats, str) else list(formats)

@@ -1,5 +1,5 @@
 # Run from examples/dask (the configuration path is relative):
-#   ../../IO4HPDA/.venv/bin/python dask_vorticity_workflow.py [vorticity.toml]
+#   python dask_vorticity_workflow.py [vorticity.toml]
 #
 # Synthetic psl/uas/vas with an analytically known relative vorticity: lets
 # VorticityTask (and the conservative regrid) be validated locally, without FDO or

@@ -23,10 +23,9 @@ class DaskWindDataGenerator(IO4HPDADataLoader):
 
         zeta = A(t)*sin(M*lon)/R(lat) * (U0*N*sin(N*lat) - V0*M*cos(N*lat)/cos(lat))
 
-    with R(lat) the WGS84 geocentric radius -- lets VorticityTask be validated without
-    downloading anything. The grid is deliberately not aligned with the task's lat/lon
-    subset nor with its regrid target, so both the subset and the regrid are exercised
-    against genuine partial coverage, as they would be on real CMIP6 data.
+    with R(lat) the WGS84 geocentric radius. The default grid is not aligned with the
+    task's default lat/lon subset nor with its regrid target, so both the subset and
+    the regrid are exercised on partial coverage.
     """
 
     def __init__(self, name, **kwargs):
@@ -118,9 +117,6 @@ class DaskWindDataGenerator(IO4HPDADataLoader):
             encoding['lat_bnds'] = {'_FillValue': None}
             encoding['lon_bnds'] = {'_FillValue': None}
 
-        # Unlike DaskDataGenerator, this writes synchronously with no private
-        # LocalCluster: the dataset is tens of MB, and a dedicated cluster here would
-        # only compete for ./dask_temp scratch space with a real one already running.
         ds.to_netcdf(self.path, mode='w', engine=self.engine, encoding=encoding)
 
     def _resolve_chunks(self, sizes):

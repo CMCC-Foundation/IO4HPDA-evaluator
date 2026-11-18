@@ -1,15 +1,8 @@
 # Run from examples/dask (the configuration path is relative):
-#   ../../IO4HPDA/.venv/bin/python dask_vorticity_workflow.py vorticity_fdo.toml
+#   python dask_vorticity_workflow.py vorticity_fdo.toml
 #
-# CMIP6 psl/uas/vas discovered through FDO. One STAC query per variable: the FDO
-# library caps every search at a single item, so there is no way to get three
-# variables from one query.
-#
-# access = "remote" is commented out: against the CEDA endpoint a single HDF5 header
-# already took over 21 minutes to open through netcdf-c byte ranges for a one-variable
-# query, which would make three variables worse. access = "download" costs ~3.7 GB per
-# variable instead (not limitable by max_items -- truncation only applies to the file
-# list, after the download).
+# CMIP6 psl/uas/vas discovered through FDO, one STAC query per variable (the FDO library caps every
+# search at a single item).
 
 [global_config]
 
@@ -63,8 +56,7 @@
         variant_label = "r1i1p1f1"   # pin the member: one query per variable would
                                      # otherwise be free to pick a different one each time
         variable = ["psl", "uas", "vas"]
-        max_items = 1                # first asset OF EACH variable; truncation happens
-                                     # after the download, so prefer this over a larger value
+        max_items = 1                # first asset of each variable; truncation happens after the download
         merge_join = "exact"
         [global_config.dataset.loader.chunks]
             time = 365
@@ -73,11 +65,6 @@
 [configs.dataset]
     format = "NetCDF v4 (FDO download, psl+uas+vas)"
     [configs.dataset.loader]
+        # access = "remote" reads the hrefs in place through netcdf-c byte ranges (#mode=bytes) instead of downloading.
         access = "download"
         download_path = "experiment/fdo"
-
-#[[configs]]
-#[configs.dataset]
-#    format = "NetCDF v4 (FDO remote, psl+uas+vas)"
-#    [configs.dataset.loader]
-#        access = "remote"
