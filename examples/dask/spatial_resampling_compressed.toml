@@ -1,29 +1,22 @@
-# Run on Juno from examples/dask:  ../../IO4HPDA/.venv/bin/python dask_compression_workflow.py spatial_resampling_compressed.toml
-# (that entry point takes the configuration as argument; dask_workflow.py reads ./configs.toml)
-#
-# Spatial Resampling (ds.mean(dim=['lat', 'lon'])) on the benchmark dataset ("base", EW3-52) and on its lossy copies written by
-# resampling_compression.toml, on 1 to 64 cores (powers of two). The operation is always "Spatial Resampling"; the
-# variant is the `format` of the dataset, so the CSV can be filtered on the Format column: "Zarr" and
-# "NetCDF" (lossless), "Zarr + SZ3" and "NetCDF + SZ3" (SZ3 as it decodes), "Zarr + SZ3 safeguarded" and
-# "NetCDF + SZ3 safeguarded" (with the safeguards correction applied, which is what carries the guarantee).
-# Zarr entries are Zarr v2 (`zarr_version = 2`).
-#
-# `resume = true` (global_config.output): if the CSV already exists, an entry whose cell is already in it
-# is skipped and the new timings are merged into the same file, so a run killed by the LSF runtime limit
-# can be launched again with the same command. Delete the CSV to time everything again.
-#
-# Every entry runs on a thread scheduler (threads = cores): the Sz3 codec cannot be pickled to the worker
-# processes of DaskEnv, and the Safeguards object cannot be unpickled by them. Compare the three variants
-# with each other, not with experiment/base/spatial.csv, which ran on worker processes. On NetCDF, HDF5 reads are
-# serialized by a lock, so the threads read like one core. Zarr SZ3 is decoded by a WebAssembly build of
-# SZ3: in a local test (macOS, 80 MB, 2 threads) a mean took 5.7 s on Zarr SZ3 against 0.35 s on NetCDF SZ3,
-# every time, not only the first. Not measured on Juno.
+# Run from examples/dask:  python dask_compression_workflow.py spatial_resampling_compressed.toml
+# Spatial Resampling on the reference dataset and its SZ3 copies, 1 to 64 cores. Replace /path/to/datasets.
+# threads = cores in every entry: the Sz3 codec cannot be pickled and the Safeguards object cannot be
+# unpickled by the DaskEnv worker processes.
 
 [global_config]
 
 [global_config.output]
     csv = "experiment/lossy_compression/spatial_compressed.csv"
     resume = true
+
+[global_config.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [global_config.environment.kwargs]
+        local = true
+        memory_limit = "15G"
+        nodes = 1
+        local_directory = "./dask_temp"
 
 [global_config.dataset]
     shape = [94900, 768, 1152]
@@ -39,16 +32,10 @@
     [configs.task.kwargs]
         threads = 1
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 1
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -63,16 +50,10 @@
     [configs.task.kwargs]
         threads = 2
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 2
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -87,16 +68,10 @@
     [configs.task.kwargs]
         threads = 4
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 4
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -111,16 +86,10 @@
     [configs.task.kwargs]
         threads = 8
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 8
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -135,16 +104,10 @@
     [configs.task.kwargs]
         threads = 16
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 16
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -159,16 +122,10 @@
     [configs.task.kwargs]
         threads = 32
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 32
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -183,16 +140,10 @@
     [configs.task.kwargs]
         threads = 64
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 64
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
     format = "Zarr"
     zarr_version = 2
     [configs.dataset.loader]
@@ -207,16 +158,10 @@
     [configs.task.kwargs]
         threads = 1
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 1
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -231,16 +176,10 @@
     [configs.task.kwargs]
         threads = 2
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 2
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -255,16 +194,10 @@
     [configs.task.kwargs]
         threads = 4
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 4
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -279,16 +212,10 @@
     [configs.task.kwargs]
         threads = 8
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 8
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -303,16 +230,10 @@
     [configs.task.kwargs]
         threads = 16
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 16
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -327,16 +248,10 @@
     [configs.task.kwargs]
         threads = 32
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 32
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -351,16 +266,10 @@
     [configs.task.kwargs]
         threads = 64
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 64
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3"
     zarr_version = 2
     [configs.dataset.loader]
@@ -375,18 +284,12 @@
     [configs.task.kwargs]
         threads = 1
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 1
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -401,18 +304,12 @@
     [configs.task.kwargs]
         threads = 2
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 2
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -427,18 +324,12 @@
     [configs.task.kwargs]
         threads = 4
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 4
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -453,18 +344,12 @@
     [configs.task.kwargs]
         threads = 8
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 8
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -479,18 +364,12 @@
     [configs.task.kwargs]
         threads = 16
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 16
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -505,18 +384,12 @@
     [configs.task.kwargs]
         threads = 32
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 32
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -531,18 +404,12 @@
     [configs.task.kwargs]
         threads = 64
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.zarr"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 64
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.zarr"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
     format = "Zarr + SZ3 safeguarded"
     zarr_version = 2
     [configs.dataset.loader]
@@ -557,16 +424,10 @@
     [configs.task.kwargs]
         threads = 1
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 1
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -580,16 +441,10 @@
     [configs.task.kwargs]
         threads = 2
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 2
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -603,16 +458,10 @@
     [configs.task.kwargs]
         threads = 4
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 4
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -626,16 +475,10 @@
     [configs.task.kwargs]
         threads = 8
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 8
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -649,16 +492,10 @@
     [configs.task.kwargs]
         threads = 16
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 16
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -672,16 +509,10 @@
     [configs.task.kwargs]
         threads = 32
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 32
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -695,16 +526,10 @@
     [configs.task.kwargs]
         threads = 64
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 64
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
     format = "NetCDF"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -718,16 +543,10 @@
     [configs.task.kwargs]
         threads = 1
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 1
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -741,16 +560,10 @@
     [configs.task.kwargs]
         threads = 2
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 2
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -764,16 +577,10 @@
     [configs.task.kwargs]
         threads = 4
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 4
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -787,16 +594,10 @@
     [configs.task.kwargs]
         threads = 8
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 8
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -810,16 +611,10 @@
     [configs.task.kwargs]
         threads = 16
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 16
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -833,16 +628,10 @@
     [configs.task.kwargs]
         threads = 32
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 32
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -856,16 +645,10 @@
     [configs.task.kwargs]
         threads = 64
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 64
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -879,18 +662,12 @@
     [configs.task.kwargs]
         threads = 1
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 1
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -904,18 +681,12 @@
     [configs.task.kwargs]
         threads = 2
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 2
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -929,18 +700,12 @@
     [configs.task.kwargs]
         threads = 4
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 4
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -954,18 +719,12 @@
     [configs.task.kwargs]
         threads = 8
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 8
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -979,18 +738,12 @@
     [configs.task.kwargs]
         threads = 16
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 16
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -1004,18 +757,12 @@
     [configs.task.kwargs]
         threads = 32
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 32
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
@@ -1029,18 +776,12 @@
     [configs.task.kwargs]
         threads = 64
         safeguarded = true
-        correction = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3_sg.nc"
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
 [configs.environment]
-    class = "DaskEnv"
-    name = "Xarray"
     [configs.environment.kwargs]
         cores = 64
-        local = true
-        memory_limit = "15G"
-        nodes = 1
-        local_directory = "/work/cmcc/gt31923/dask"
 [configs.dataset]
-    path = "/work/cmcc/gt31923/datasets/benchmark/cmip-highres/lossy_compression/tas_sz3.nc"
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
     format = "NetCDF + SZ3 safeguarded"
     [configs.dataset.loader]
         class = "DaskDataLoader"
