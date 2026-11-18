@@ -1,14 +1,7 @@
-# Run from examples/dask:  ../../IO4HPDA/.venv/bin/python dask_workflow.py
-#
-# Tropical nights on the stores written by dask_compression_workflow.py (compression_fdo.toml):
-# lossless against SZ3, for Zarr v2 and for NetCDF, and for SZ3 both as it decodes ("SZ3") and
-# with the safeguards correction applied ("SZ3 safeguarded", which is what carries the guarantee).
-#
-# Zarr runs on a thread scheduler (threads = 8): the Sz3 codec cannot be pickled to the worker
-# processes of DaskEnv. NetCDF runs on the worker processes (no `threads`), except the safeguarded
-# one: the Safeguards object cannot be unpickled by the workers, so the NetCDF entries are repeated
-# on threads, where HDF5 reads are serialized by a lock. Compare lossless with SZ3 only between
-# entries that use the same scheduler, and not Zarr with NetCDF.
+# Run from examples/dask:  python dask_compression_workflow.py tropical_night_compressed.toml
+# Tropical nights on the lossless, SZ3 and SZ3 safeguarded stores written by compression_fdo.toml.
+# threads = 8 in every entry: the Sz3 codec cannot be pickled and the Safeguards object cannot be
+# unpickled by the DaskEnv worker processes.
 
 [global_config]
 
