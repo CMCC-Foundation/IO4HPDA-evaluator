@@ -32,7 +32,7 @@ from rocrate.model.computerlanguage import ComputerLanguage
 from rocrate.model.contextentity import ContextEntity
 from rocrate.model.softwareapplication import SoftwareApplication
 from rocrate.rocrate import ROCrate
-from rocrate_validator import models, services
+from rocrate_validator import models, services, errors
 from spdx_license_list import LICENSES
 
 logger = logging.getLogger(__name__)
@@ -83,6 +83,7 @@ class HPDACrateDemo:
         crate_license_id="CC-BY-4.0",
         org_name=None,
         org_url=None,
+        fdo_catalog_pid=None,
         wf_repo=None,
         wf_commit=None,
         helper_scripts=None,
@@ -109,6 +110,10 @@ class HPDACrateDemo:
             org_name: name of the organization publishing the crate and running
                 the workflow. Must be given together with org_url.
             org_url: URL of the organization. Must be given together with org_name.
+            fdo_catalog_pid: PID of the FDO data catalog used as input of the run
+                added as a DataCatalog entity and object of the run. If it is one 
+                of the args_val, it replaces that argument and linked to the workflow 
+                parameter. The datasets derived from it are read from the provenance file.
             wf_repo: code repository URL of the workflow.
             wf_commit: version (e.g. commit hash) of the workflow.
             helper_scripts: path or list of paths of scripts used by the
@@ -143,6 +148,7 @@ class HPDACrateDemo:
             crate_license_id,
             org_name,
             org_url,
+            fdo_catalog_pid,
             helper_scripts,
             scripts_repo,
             scripts_commit,
@@ -151,6 +157,9 @@ class HPDACrateDemo:
             prov_pid,
             output_names,
         )
+
+        # Add datasets linked to FDO catalog
+        datasets = new_crate._add_fdo_catalog_datasets(entities["prov_file"], entities["fdo_catalog"])
 
         # Define Ophidia workflow and arguments
         workflow, param_list = new_crate._add_ophidia_workflow(
@@ -175,6 +184,8 @@ class HPDACrateDemo:
             end,
             param_list,
             args_val,
+            entities["fdo_catalog"],
+            datasets,
         )
         # Only needed for Workflow run profile
         new_crate.crate.root_dataset["mainEntity"] = {"@id": workflow.id}
@@ -205,6 +216,7 @@ class HPDACrateDemo:
         crate_license_id="CC-BY-4.0",
         org_name=None,
         org_url=None,
+        fdo_catalog_pid=None,
         process_repo=None,
         process_commit=None,
         helper_scripts=None,
@@ -230,12 +242,15 @@ class HPDACrateDemo:
                 "python <script> [arguments]". The arguments are recorded as
                 parameter values of the run, unless config_file is given.
             process_name: name of the process. Defaults to the script file name.
-            process_description: description of the process. Shuold provide details 
+            process_description: description of the process. Should provide details 
                 of the execution, for instance the command line arguments.
             crate_license_id: SPDX license id of the crate.
             org_name: name of the organization publishing the crate and running
                 the process. Must be given together with org_url.
             org_url: URL of the organization. Must be given together with org_name.
+            fdo_catalog_pid: PID of the FDO data catalog used as input of the run, 
+                added as DataCatalog entity and as object of the run. The datasets 
+                derived from it are read from the provenance file.
             process_repo: code repository URL of the process script.
             process_commit: version (e.g. commit hash) of the process script.
             helper_scripts: path or list of paths of scripts used by the
@@ -274,6 +289,7 @@ class HPDACrateDemo:
             crate_license_id,
             org_name,
             org_url,
+            fdo_catalog_pid,
             helper_scripts,
             scripts_repo,
             scripts_commit,
@@ -282,6 +298,9 @@ class HPDACrateDemo:
             prov_pid,
             output_names,
         )
+
+        # Add datasets linked to FDO catalog
+        datasets = new_crate._add_fdo_catalog_datasets(entities["prov_file"], entities["fdo_catalog"])
 
         # Define Xarray application
         process = new_crate._add_xarray_process(
@@ -307,6 +326,8 @@ class HPDACrateDemo:
             entities["org"],
             start,
             end,
+            entities["fdo_catalog"],
+            datasets,
         )
 
         new_crate.crate.root_dataset["mentions"] = {"@id": run.id}
@@ -374,7 +395,7 @@ class HPDACrateDemo:
 
     @staticmethod
     def validate(path):
-        """Validate a crate against RO-Crate 1.3 profile.
+        """Validate a crate against the first matching profile declared in conformsTo.
 
         Validation issues are reported as warnings through the module logger.
 
@@ -382,10 +403,11 @@ class HPDACrateDemo:
             path: path to the crate directory.
 
         Returns:
-            True if the crate is valid, False otherwise.
+            True if the crate is valid against the first detected profile, False otherwise.
 
         Raises:
-            HPDACrateError: if the metadata file is missing or unreadable.
+            HPDACrateError: if the metadata file is missing or unreadable, or if
+                the validator fails.
         """
         # First check JSON
         filename = os.path.join(path, "ro-crate-metadata.json")
@@ -401,31 +423,51 @@ class HPDACrateDemo:
             raise HPDACrateError(f"Cannot read {filename}: {e}") from e
         logger.info("RO-Crate Metadata JSON is valid")
 
-        settings = services.ValidationSettings(
-            rocrate_uri=path,
-            # Set the identifier of the RO-Crate profile (fixed for the demonstrator)
-            profile_identifier="ro-crate-1.3",
-            requirement_severity=models.Severity.REQUIRED,
-        )
-
-        # Call the validation service with the settings
-        result = services.validate(settings)
-
-        # Check if the validation was successful
-        if not result.has_issues():
-            logger.info("RO-Crate is valid!")
-            return True
-
-        logger.warning("RO-Crate is invalid!")
-        for issue in result.get_issues():
-            # Every issue object has a reference to the check that failed, the severity of the issue, and a message describing the issue.
-            logger.warning(
-                'Detected issue of severity %s with check "%s": %s',
-                issue.severity.name,
-                issue.check.identifier,
-                issue.message,
+        try:
+            settings = services.ValidationSettings(
+                rocrate_uri=path,
+                requirement_severity=models.Severity.REQUIRED,
             )
-        return False
+            detection = services.detect_profiles_detailed(settings)
+            for diagnostic in detection.diagnostics:
+                logger.warning("Profile detection %s: %s", diagnostic.code, diagnostic.message)
+
+            if len(detection.profiles):
+                profile_identifier = detection.profiles[0].identifier
+                if len(detection.profiles) > 1:
+                    logger.warning("Multiple profiles detected, only %s is validated",profile_identifier)
+            else:
+                logger.warning("No profile detected in %s: validating against ro-crate-1.3", path)
+                profile_identifier="ro-crate-1.3"
+
+            settings = services.ValidationSettings(
+                rocrate_uri=path,
+                profile_identifier=profile_identifier,
+                requirement_severity=models.Severity.REQUIRED,
+            )
+    
+            # Call the validation service with the settings
+            result = services.validate(settings)
+
+            for issue in result.get_issues():
+                # Every issue object has a reference to the check that failed, the severity of the issue, and a message describing the issue.
+                logger.warning(
+                    'Detected issue of severity %s with check "%s": %s',
+                    issue.severity.name,
+                    issue.check.identifier,
+                    issue.message,
+                )
+                
+            valid = not result.has_issues(models.Severity.REQUIRED)
+            if valid:
+                logger.info("RO-Crate is valid against %s", profile_identifier)
+            else:
+                logger.warning("RO-Crate is invalid against %s", profile_identifier)
+        
+        except errors.ROCValidatorError as e:
+            raise HPDACrateError(f"Validation of {path} failed: {e}") from e
+
+        return valid
 
     def show_all_entities(self):
         """Print the id and type of every entity in the crate."""
@@ -464,8 +506,8 @@ class HPDACrateDemo:
         """Print the URL of the Docker image used for the workflow/process run, if defined."""
         for e in self.crate.get_entities():
             if e.type == "ContainerImage":
-                if e.identifier:
-                    print("Pull the Docker image with: docker pull " + e.identifier)
+                if e.get("identifier"):
+                    print("Pull the Docker image with: docker pull " + e["identifier"])
                 else:
                     print("No Docker image URL defined in RO-Crate")
                 return
@@ -558,6 +600,7 @@ class HPDACrateDemo:
         crate_license_id,
         org_name,
         org_url,
+        fdo_catalog_pid,
         helper_scripts,
         scripts_repo,
         scripts_commit,
@@ -594,6 +637,9 @@ class HPDACrateDemo:
         # Add organization
         org = new_crate._add_organization(org_name, org_url)
 
+        # Add FDO catalog
+        fdo_catalog = new_crate._add_fdo_catalog(fdo_catalog_pid)
+
         # Root entity metadata
         new_crate.crate.name = crate_name
         new_crate.crate.description = crate_description
@@ -628,7 +674,27 @@ class HPDACrateDemo:
             "prov_file": prov_file,
             "output_params": output_params,
             "output_files": output_files,
+            "fdo_catalog": fdo_catalog,
         }, start, end
+
+    def _add_fdo_catalog(self, fdo_catalog_pid):
+        if not fdo_catalog_pid:
+            return None
+
+        url = f"https://hdl.handle.net/{fdo_catalog_pid}"
+        fdo_catalog = self.crate.add(ContextEntity(
+            self.crate,
+            url,
+            properties={
+                "@type": ["Collection", "DataCatalog"],
+                "name": f"FDO data catalog {fdo_catalog_pid}", #GET FROM FDO
+                "description": "FDO data catalog",              #GET FROM FDO
+                "identifier": fdo_catalog_pid,
+                "url": url,
+            },
+        ))
+        self.crate.root_dataset.append_to("hasPart", fdo_catalog)
+        return fdo_catalog    
 
     def _add_license(self, license_id):
         try:
@@ -805,7 +871,7 @@ class HPDACrateDemo:
 
         return {
             "url": f"{base_url}/r/{namespace}/{repo}",
-            "pull_ref": f"docker.io/{namespace}/{repo}@{digest}", 
+            "pull_ref": f"docker.io/{namespace}/{repo}@{digest}",
             "image_name": f"{namespace}/{repo}",
             "description": repo_info.get("description"),
             "tag": tag_info.get("name"),
@@ -861,6 +927,58 @@ class HPDACrateDemo:
             raise HPDACrateError(f"No activities found in {prov_path}")
 
         return min(starts), max(ends)
+
+    @classmethod
+    def _parse_prov_fdo_catalog_datasets(cls, prov_path, fdo_catalog_pid):
+        """Return the NetCDF files derived from a FDO catalog PID in a PROV-JSON document.
+        Currently supports only NetCDF files
+        """
+        if not fdo_catalog_pid:
+            raise HPDACrateError("FDO catalog PID must be provided")
+
+        prov_path = cls._check_json_file(prov_path)
+        prov = cls._load_json(prov_path)
+
+        prov_catalog_id = f"catalog:{fdo_catalog_pid}"
+        prov_datasets = {}
+
+        try:
+            entities = prov.get("entity", {})
+            if prov_catalog_id not in entities:
+                raise HPDACrateError(
+                    f"FDO catalog {fdo_catalog_pid} not found in {prov_path}"
+                )
+
+            for records in prov.get("wasDerivedFrom", {}).values():
+                # PROV-JSON stores repeated ids as a list of records
+                if isinstance(records, dict):
+                    records = [records]
+                for record in records:
+                    if record.get("prov:usedEntity") != prov_catalog_id:
+                        continue
+                    nc_id = record["prov:generatedEntity"]
+                    attrs = entities.get(nc_id, {})
+                    if attrs.get("prov:type") != "nc:file":
+                        continue
+                    nc_path = nc_id.removeprefix("nc:")
+                    prov_datasets[nc_id] = {
+                        "name": os.path.basename(nc_path),
+                        "path": nc_path,
+                        "sha256": attrs.get("nc:checksum"),
+                        "tracking_id": attrs.get("nc:trackingid"),
+                    }
+        except (KeyError, TypeError, AttributeError) as e:
+            raise HPDACrateError(
+                f"Invalid PROV-JSON file {prov_path}: {e!r}"
+            ) from e
+
+        if not prov_datasets:
+            logger.warning(
+                "No NetCDF datasets derived from FDO catalog %s in %s",
+                fdo_catalog_pid,
+                prov_path,
+            )
+        return list(prov_datasets.values())
 
     # THIS ASSUMES PROVENANCE IS SERIALIZED IN W3C PROV-JSON
     def _add_provenance(self, prov_path, prov_pid, run_type):
@@ -969,6 +1087,50 @@ class HPDACrateDemo:
             output_param["workExample"] = {"@id": output_file.id}
 
         return output_params, output_files
+
+    def _add_fdo_catalog_datasets(self, prov_file, fdo_catalog):
+        # Check if FDO catalog is defined
+        if not fdo_catalog:
+            return []
+        # Datasets are only listed in the provenance record
+        if not prov_file:
+            logger.warning(
+                "No provenance record provided: datasets of FDO catalog %s not added",
+                fdo_catalog["identifier"],
+            )
+            return []
+
+        prov_datasets = self._parse_prov_fdo_catalog_datasets(prov_file.source, fdo_catalog["identifier"])
+
+        datasets = []
+        for d in prov_datasets:
+            if not d["tracking_id"]:
+                raise HPDACrateError(
+                    f"Dataset {d['path']} has no tracking id in {prov_file.source}"
+                )
+            # Drop if present hdl from tracking_id
+            dataset_pid = d["tracking_id"].removeprefix("hdl:")
+            url = f"https://hdl.handle.net/{dataset_pid}"
+            dataset = self.crate.add(
+                ContextEntity(
+                    self.crate,
+                    url,
+                    properties={
+                        "@type": "File",
+                        "name": d["name"],
+                        "identifier": d["tracking_id"],
+                        "includedInDataCatalog": {"@id": fdo_catalog.id}
+                    },
+                )
+            )
+            if d["sha256"]:
+                dataset["sha256"] = d["sha256"]
+            datasets.append(dataset)
+
+            #Add file/dataset to root crate Dataset
+            self.crate.root_dataset.append_to("hasPart", dataset)
+
+        return datasets
 
     # ---- Ophidia workflow (Workflow Run Crate) ----
 
@@ -1099,6 +1261,8 @@ class HPDACrateDemo:
         end,
         args_list,
         args_val_list,
+        fdo_catalog,
+        datasets,
     ):
         n_params = len(args_list or [])
         n_values = len(args_val_list or [])
@@ -1133,28 +1297,52 @@ class HPDACrateDemo:
         if wf_environment:
             wf_run["containerImage"] = {"@id": wf_environment.id}
         if wf_scripts:
-            wf_run["instrument"] += (*[{"@id": s.id} for s in wf_scripts],)
+            wf_run["instrument"] += [{"@id": s.id} for s in wf_scripts]
 
-        self.crate.root_dataset["mentions"] = {"@id": wf_run.id}
+        objects = []
+        # Match catalog in arguments if provided
+        fdo_catalog_pos = -1
+        if fdo_catalog and args_val_list:
+            if fdo_catalog["identifier"] in args_val_list:
+                fdo_catalog_pos = args_val_list.index(fdo_catalog["identifier"])
+            else:
+                logger.info(
+                    "FDO catalog %s not among the workflow argument values: "
+                    "added to the run without a parameter link",
+                    fdo_catalog["identifier"],
+                )
 
         if args_list:
-            wf_run["object"] = []
             for i, v in enumerate(args_list):
                 # Add run-specific parameter values
-                wf_param_val = self.crate.add(
-                    ContextEntity(
-                        self.crate,
-                        "#workflow-run-" + v["name"],
-                        properties={
-                            "@type": "PropertyValue",
-                            "name": v["name"],
-                            "value": args_val_list[i],
-                            "exampleOfWork": {"@id": v.id},
-                        },
+                if i == fdo_catalog_pos:
+                    # The catalog replaces the argument value
+                    v["workExample"] = {"@id": fdo_catalog.id}
+                    fdo_catalog["exampleOfWork"] = {"@id": v.id}
+                    v["additionalType"] = "Collection"
+                else:
+                    wf_param_val = self.crate.add(
+                        ContextEntity(
+                            self.crate,
+                            "#workflow-run-" + v["name"],
+                            properties={
+                                "@type": "PropertyValue",
+                                "name": v["name"],
+                                "value": args_val_list[i],
+                                "exampleOfWork": {"@id": v.id}
+                            },
+                        )
                     )
-                )
-                v["workExample"] = {"@id": wf_param_val.id}
-                wf_run["object"] += [{"@id": wf_param_val.id}]
+                    v["workExample"] = {"@id": wf_param_val.id}
+                    objects.append({"@id": wf_param_val.id})
+
+        # Add FDO catalog and linked datasets to run
+        if fdo_catalog:
+            objects.append({"@id": fdo_catalog.id})
+            objects += [{"@id": d.id} for d in datasets or []]
+
+        if objects:
+            wf_run["object"] = objects
 
         return wf_run
 
@@ -1220,6 +1408,8 @@ class HPDACrateDemo:
         process_org,
         start,
         end,
+        fdo_catalog,
+        datasets,
     ):
         # Split process command to extract argument, if any
         # For the PoC we assume something like: python process.py arguments
@@ -1257,10 +1447,9 @@ class HPDACrateDemo:
         if process_environment:
             proc_run["containerImage"] = {"@id": process_environment.id}
         if process_scripts:
-            proc_run["instrument"] += (*[{"@id": s.id} for s in process_scripts],)
+            proc_run["instrument"] += [{"@id": s.id} for s in process_scripts]
 
-        self.crate.root_dataset["mentions"] = {"@id": proc_run.id}
-
+        objects = []
         if config_file:
             # Add run-specific configuration file
             config_path = self._check_file(config_file)
@@ -1281,10 +1470,9 @@ class HPDACrateDemo:
                     "encodingFormat": mime_type,
                 },
             )
-            proc_run["object"] = {"@id": config.id}
+            objects.append({"@id": config.id})
         else:
             if args:
-                proc_run["object"] = []
                 for i, v in enumerate(args):
                     # Add run-specific parameter values
                     process_param_val = self.crate.add(
@@ -1298,6 +1486,14 @@ class HPDACrateDemo:
                             },
                         )
                     )
-                    proc_run["object"] += [{"@id": process_param_val.id}]
+                    objects.append({"@id": process_param_val.id})
+
+        # Add FDO catalog and linked datasets to run
+        if fdo_catalog:
+            objects.append({"@id": fdo_catalog.id})
+            objects += [{"@id": d.id} for d in datasets or []]
+
+        if objects:
+            proc_run["object"] = objects
 
         return proc_run
