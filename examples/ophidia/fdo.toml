@@ -17,7 +17,7 @@
     class = "OphidiaEnv"
     name = "Ophidia Environment"
     [global_config.environment.kwargs]
-        threads = 4
+        ioservers = 1
         container = "io4hpda"
         partition = "io4hpda"
         reboot = true

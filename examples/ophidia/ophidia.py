@@ -69,7 +69,10 @@ class OphidiaTask(IO4HPDATask):
             self.workflow.submit(*(self.experiment_args.split()), exec_mode = "sync")
         self.response = self.workflow.client.deserialize_response()
         if self.task_output or self.build_provenance:
-            workflow_status = self.workflow.monitor(iterative = False, display = False)
+            try:
+                workflow_status = self.workflow.monitor(iterative = False, display = False)
+            except:
+                workflow_status = "OPH_STATUS_UNKNOWN"
             if workflow_status != "OPH_STATUS_COMPLETED":
                 print(f"[+] Workflow is failed (exit status is {workflow_status})", flush = True)
                 return None
@@ -436,14 +439,14 @@ class OphidiaAnomalies(OphidiaTask):
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Future data"})
         top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
         tp1 = exp.newTask(name="Import past data",
                 operator="oph_importnc2",
                 arguments={"input": "none", "imp_dim": "time", "imp_concept_level": "h", "measure": self.measure, "container": self.container, "nfrag": str(self.frags), "description": "Past data"})
         tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced past data"},
                 dependencies={tp1:'cube'})
         tfi = exp.newTask(name="Iterate on the months",
                 operator="oph_for",
@@ -455,7 +458,7 @@ class OphidiaAnomalies(OphidiaTask):
                 dependencies={tfi:'cube'})
         tf2 = exp.newTask(name="Reduce past data related to a month",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "clear": "yes", "description": "&month-th month: reduce data"},
+                arguments={"operation": "avg", "clear": "yes", "midnight": "00", "description": "&month-th month: reduce data"},
                 dependencies={tf1:'cube'})
         tfe = exp.newTask(name="End iteration",
                 operator="oph_endfor",
@@ -555,7 +558,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={topg:'input'})
         top2 = exp.newTask(name="Reduce future data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced future data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced future data"},
                 dependencies={top1:'cube'})
         self.query[3] = self.past_data
         if self.free_query is not None:
@@ -570,7 +573,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={tpg:'input'})
         tp2 = exp.newTask(name="Reduce past data",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "concept_level": "M", "description": "Reduced past data"},
+                arguments={"operation": "avg", "concept_level": "M", "midnight": "00", "description": "Reduced past data"},
                 dependencies={tp1:'cube'})
         tfi = exp.newTask(name="Iterate on the months",
                 operator="oph_for",
@@ -582,7 +585,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 dependencies={tfi:'cube'})
         tf2 = exp.newTask(name="Reduce past data related to a month",
                 operator="oph_reduce2",
-                arguments={"operation": "avg", "clear": "yes", "description": "&month-th month: reduce data"},
+                arguments={"operation": "avg", "clear": "yes", "midnight": "00", "description": "&month-th month: reduce data"},
                 dependencies={tf1:'cube'})
         tfe = exp.newTask(name="End iteration",
                 operator="oph_endfor",
@@ -1081,9 +1084,9 @@ class OphidiaVorticityFDO(OphidiaTask):
         super().setup(client, **config)
 
 class OphidiaEnv(IO4HPDAEnvironment):
-    def __init__(self, task: OphidiaTask, name: str = "Env", threads: int = 1, server: str = "127.0.0.1", container: str = None, project: str = "<OPHIDIA_PROJECT>", partition: str = None, reboot: bool = False, **kwargs):
+    def __init__(self, task: OphidiaTask, name: str = "Env", ioservers: int = 1, server: str = "127.0.0.1", container: str = None, project: str = "<OPHIDIA_PROJECT>", partition: str = None, reboot: bool = False, **kwargs):
         super().__init__(task, name)
-        self.threads = threads
+        self.ioservers = ioservers
         self.server = server
         self.container = container
         self.project = project
@@ -1092,26 +1095,26 @@ class OphidiaEnv(IO4HPDAEnvironment):
         self.client = None
 
     def _load_partition(self):
-        if self.partition is not None and self.threads > 0:
-            n1 = "s" if self.threads > 1 else ""
-            print(f"[*] Starting {self.threads} I/O server{n1}", flush = True)
-            self.client.cluster(host_partition=self.partition, ndbms=self.threads)
-            rthreads = 0
-            while rthreads < self.threads:
-                n0 = "no" if rthreads == 0 else str(rthreads)
-                n1 = "s" if rthreads > 1 else ""
-                n2 = "are" if rthreads > 1 else "is"
+        if self.partition is not None and self.ioservers > 0:
+            n1 = "s" if self.ioservers > 1 else ""
+            print(f"[*] Starting {self.ioservers} I/O server{n1}", flush = True)
+            self.client.cluster(host_partition=self.partition, ndbms=self.ioservers)
+            running_ioservers = 0
+            while running_ioservers < self.ioservers:
+                n0 = "no" if running_ioservers == 0 else str(running_ioservers)
+                n1 = "s" if running_ioservers > 1 else ""
+                n2 = "are" if running_ioservers > 1 else "is"
                 print(f"[+] Waiting for all the I/O servers to be started ({n0} I/O server{n1} {n2} running)", flush = True)
-                time.sleep(5)
-                rthreads = self.client.get_cluster_size()
+                time.sleep(self.ioservers - running_ioservers if self.ioservers - running_ioservers > 0 else 1)
+                running_ioservers = self.client.get_cluster_size()
             print("[*] All the I/O servers are running", flush = True)
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;", on_error="skip")
 
     def setup(self, **config):
         # config override from config file if set
-        if config != {} and config['threads']:
-            self.threads = config['threads']
+        if config != {} and config['ioservers']:
+            self.ioservers = config['ioservers']
         if config != {} and config['server']:
             self.server = config['server']
         if config != {} and config['container']:
@@ -1129,7 +1132,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
     def teardown(self):
         if self.container:
             self.client.submit("oph_deletecontainer force=yes;container=" + self.container + ";", on_error="skip")
-        if self.partition is not None and self.threads > 0:
+        if self.partition is not None and self.ioservers > 0:
             self.client.cluster(host_partition=self.partition, action="undeploy", exec_mode="sync")
             print("[+] All the I/O servers have been stopped", flush = True)
 

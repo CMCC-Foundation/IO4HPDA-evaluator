@@ -9,7 +9,6 @@ class DaskEnv(IO4HPDAEnvironment):
         self.nodes = kwargs['nodes']
         self.n_threads = 1
         self.cores = kwargs['cores']
-        # self.local_memory_limit = f'{120//self.cores}GB'
         self.memory_limit = kwargs['memory_limit']
         self.dask_cluster = None
         self.local_directory = kwargs['local_directory']
@@ -23,6 +22,7 @@ class DaskEnv(IO4HPDAEnvironment):
                 local_directory=self.local_directory,
             )
         else:
+            # Set queue, project, walltime and directories for your LSF system.
             return LSFCluster(
                 queue='<LSF_QUEUE>',
                 project='<LSF_PROJECT>',
@@ -38,7 +38,6 @@ class DaskEnv(IO4HPDAEnvironment):
             )
 
     def setup(self, **config):
-        # config override from config file if set
         if config != {}:
             self.cores = config['cores']
             self.nodes = config['nodes']

@@ -1,12 +1,11 @@
 """Dask/xarray data loader fed by an FDO (FAIR Digital Object).
 
 Resolves a PID into a DTR-validated STAC catalog, queries it for CMIP6 assets and
-hands them to xarray either as local downloads (access='download') or as remote
+opens them with xarray, either as local downloads (access='download') or as remote
 hrefs read through netcdf-c byte-range access (access='remote'). `variable` accepts
-either a single facet (one query, one dataset -- the original behaviour, unchanged)
-or a list (one query per variable, merged into a single dataset): the FDO library
-caps every STAC search at one item, so a workflow that needs several variables from
-the same collection has no way to get them in a single query.
+one facet (one query, one dataset) or a list (one query per variable, merged into a
+single dataset); the FDO library caps every STAC search at a single item, hence one
+query per variable.
 
 Requires the FDO library: https://github.com/kulueke-dkrz/fdo-application
 """
@@ -81,7 +80,7 @@ class DaskFDODataLoader(IO4HPDADataLoader):
         if isinstance(raw_query, str):
             raw_query = json.loads(raw_query)
         if raw_query:
-            # A verbatim query is taken as-is: one search, exactly as before.
+            # A verbatim query is used as-is (single search).
             self.queries = [('query', raw_query)]
         else:
             facets = {key: kwargs.get(key) for key in _FACETS}
@@ -105,9 +104,7 @@ class DaskFDODataLoader(IO4HPDADataLoader):
         print(f"[+] Done. {len(self.targets)} file(s) in {time.perf_counter() - started:.1f}s")
 
         print(f"[*] Loading data with engine '{self.engine}'...")
-        # One open_mfdataset per variable, then an explicit merge -- not a single
-        # open_mfdataset over the flat list, which would have to both concatenate
-        # along time and merge across variables in one pass.
+        # Concatenate each variable along time first, then merge across variables.
         datasets = [self._open(group) for group in self.targets_by_variable.values()]
         if len(datasets) == 1:
             self.data = datasets[0]

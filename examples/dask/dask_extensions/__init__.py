@@ -4,4 +4,5 @@ from . import common
 from . import local
 from . import fdo
 from . import vorticity
+from . import lossy_compression
 from .common.framework import ESiWACEFramework

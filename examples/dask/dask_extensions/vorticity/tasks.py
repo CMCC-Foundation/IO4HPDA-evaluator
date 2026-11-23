@@ -22,9 +22,8 @@ class VorticityTask(IO4HPDATask):
     derived from latitude, differentiates along lat/lon, and writes a NetCDF with the
     pressure field (renamed) and the vorticity.
 
-    Source-agnostic by design: it works with any dataloader whose `.data` exposes the
-    three variables, whether synthetic (DaskWindDataGenerator) or FDO-discovered
-    (DaskFDODataLoader configured with variable = [pressure, u, v]).
+    Works with any dataloader whose `.data` exposes the three variables, e.g.
+    DaskWindDataGenerator or DaskFDODataLoader with variable = [pressure, u, v].
     """
 
     def __init__(self, name, dataloader, **kwargs):
@@ -118,13 +117,10 @@ class VorticityTask(IO4HPDATask):
         # lat_bnds/lon_bnds, and this dataset's lat/lon values are unchanged by either step.
         source_grid = grid_with_bounds(ds) if self.regrid else None
 
-        # Drop CF bounds now, before chunking: a real CMIP6 calendar (e.g. '365_day')
-        # makes xarray decode time_bnds as cftime objects, and chunking a cftime
-        # variable whose dims aren't all covered by `chunks` hits a real xarray bug
-        # (rechunk's _get_chunk omits dims=var.dims, unlike its only other caller) that
-        # raises "zip() argument 2 is longer than argument 1". Synthetic data never hits
-        # this: DaskWindDataGenerator's time is datetime64, not cftime, and writes no
-        # time_bnds. These bounds are never needed again after grid_with_bounds above.
+        # Drop CF bounds before chunking: with non-standard calendars (e.g. '365_day')
+        # time_bnds is decoded as cftime, and chunking it (its dims are not all in `chunks`)
+        # fails in xarray ("zip() argument 2 is longer than argument 1"). They are not
+        # needed after grid_with_bounds above.
         ds = ds.drop_vars(['lat_bnds', 'lon_bnds', 'time_bnds'], errors='ignore')
 
         # Mandatory, not an optimisation: differentiate() and apply_ufunc (used by both
@@ -216,6 +212,6 @@ class VorticityTask(IO4HPDATask):
 
 def _spline_derivative(values, coord):
     """First derivative of a natural cubic spline along the last axis."""
-    from scipy.interpolate import CubicSpline  # lazy: absent from the plain pip venv
+    from scipy.interpolate import CubicSpline  # lazy: optional dependency
 
     return CubicSpline(coord, values, axis=-1, bc_type='natural')(coord, 1)

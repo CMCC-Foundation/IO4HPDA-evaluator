@@ -1,0 +1,789 @@
+# Run from examples/dask:  python dask_compression_workflow.py spatial_resampling_compressed.toml
+# Spatial Resampling on the reference dataset and its SZ3 copies, 1 to 64 cores. Replace /path/to/datasets.
+# threads = cores in every entry: the Sz3 codec cannot be pickled and the Safeguards object cannot be
+# unpickled by the DaskEnv worker processes.
+
+[global_config]
+
+[global_config.output]
+    csv = "experiment/lossy_compression/spatial_compressed.csv"
+    resume = true
+
+[global_config.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [global_config.environment.kwargs]
+        local = true
+        memory_limit = "15G"
+        nodes = 1
+        local_directory = "./dask_temp"
+
+[global_config.dataset]
+    shape = [94900, 768, 1152]
+    chunk_layout = "1460, 192, 288"
+    chunk_size = "307MB"
+    chunk_number = "1040"
+    dtype = "np.float32"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 1
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 1
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 2
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 2
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 4
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 4
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 8
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 16
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 16
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 32
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 32
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 64
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 64
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.zarr"
+    format = "Zarr"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 1
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 1
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 2
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 2
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 4
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 4
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 8
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 16
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 16
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 32
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 32
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 64
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 64
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 1
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 1
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 2
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 2
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 4
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 4
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 8
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 8
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 16
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 16
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 32
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 32
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 64
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.zarr"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 64
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.zarr"
+    format = "Zarr + SZ3 safeguarded"
+    zarr_version = 2
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "zarr"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 1
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 1
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 2
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 2
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 4
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 4
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 8
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 16
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 16
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 32
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 32
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 64
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 64
+[configs.dataset]
+    path = "/path/to/datasets/tas_6hrPlevPt_CMCC-CM2-VHR4_hist-1950_r1i1p1f1_gn_base.nc"
+    format = "NetCDF"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 1
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 1
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 2
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 2
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 4
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 4
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 8
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 8
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 16
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 16
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 32
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 32
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 64
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 64
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 1
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 1
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 2
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 2
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 4
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 4
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 8
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 8
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 16
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 16
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 32
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 32
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
+
+[[configs]]
+[configs.task]
+    class = "SpatialResamplingTaskCompressed"
+    name = "Spatial Resampling"
+    [configs.task.kwargs]
+        threads = 64
+        safeguarded = true
+        correction = "/path/to/datasets/lossy_compression/tas_sz3_sg.nc"
+[configs.environment]
+    [configs.environment.kwargs]
+        cores = 64
+[configs.dataset]
+    path = "/path/to/datasets/lossy_compression/tas_sz3.nc"
+    format = "NetCDF + SZ3 safeguarded"
+    [configs.dataset.loader]
+        class = "DaskDataLoader"
+        name = "DataLoader"
+        engine = "h5netcdf"
