@@ -54,8 +54,6 @@ sed -i "s/YINC/$YINC/g" $FileName.grid
 tmp=$FileName.tmp
 rm -f $tmp
 
-module load <NCO_MODULE>
-
 OUT=0
 ncdump -v plev $InFile > /dev/null 2>&1 || OUT=$?
 if [ $OUT -eq 0 ]; then
@@ -69,8 +67,6 @@ if [ $OUT -eq 0 ]; then
 fi
 ncpdq -a time,lat,lon $InFile $tmp
 mv $tmp $OutFile
-
-module load <CDO_MODULE>
 
 cdo -setctomiss,inf -remapcon,$FileName.grid $OutFile $tmp
 mv $tmp $OutFile
