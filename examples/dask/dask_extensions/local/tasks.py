@@ -1,3 +1,5 @@
+import os
+
 import xarray as xr
 
 from IO4HPDA import IO4HPDATask
@@ -29,13 +31,33 @@ class TropicalTask(IO4HPDATask):
         tn_year.compute()
 
 class TemporalResamplingTask(IO4HPDATask):
+    """Yearly mean of the dataset.
+
+    output_path = path  optional NetCDF file for the result. The result is kept by run() and written
+                        by write_output(), which DaskEnv.teardown() calls after the measured runs
+                        and before closing the cluster, so the write is not part of the timing.
+    """
 
     def __init__(self, name, dataloader, **kwargs):
         super().__init__(name, dataloader)
+        self.output_path = kwargs.get('output_path')
+        self.result = None
 
     def run(self):
         ds = self.dataloader.data
-        ds.resample(time='1YE').mean(dim='time').compute()
+        result = ds.resample(time='1YE').mean(dim='time').compute()
+        if self.output_path:
+            self.result = result
+
+    def write_output(self):
+        if not self.output_path or self.result is None:
+            return
+        output_dir = os.path.dirname(self.output_path)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+        self.result.to_netcdf(self.output_path, mode='w')
+        self.result = None
+        print(f"[+] Temporal resampling written to '{self.output_path}'", flush=True)
 
 
 class SpatialResamplingTask(IO4HPDATask):

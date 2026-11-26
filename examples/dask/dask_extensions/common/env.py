@@ -50,4 +50,11 @@ class DaskEnv(IO4HPDAEnvironment):
         _dask_client.wait_for_workers(self.nodes * self.cores)
 
     def teardown(self):
-        self.dask_cluster.close()
+        # A task can expose write_output() to store its result: it is called here, after the
+        # measured runs and before the cluster goes away, so the write is not timed.
+        try:
+            write_output = getattr(self.task, 'write_output', None)
+            if callable(write_output):
+                write_output()
+        finally:
+            self.dask_cluster.close()

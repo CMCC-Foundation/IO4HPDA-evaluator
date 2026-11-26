@@ -1,0 +1,53 @@
+# Run from examples/dask:  python dask_fdo_workflow.py temporal_resampling_fdo.toml
+#
+# Yearly mean of the CMIP6 tasmin file discovered through FDO. The result is written to `output_path`
+# by DaskEnv.teardown(), after the measured runs, so the write is not part of the timing.
+# Used by examples/rocrate/rocrate-dask-fdo.ipynb, which also produces the RO-Crate of the run.
+
+[global_config]
+
+[global_config.output]
+    csv = "experiment/results_temporal_resampling_fdo.csv"
+
+[global_config.task]
+    class = "TemporalResamplingTask"
+    name = "Temporal Resampling"
+    [global_config.task.kwargs]
+        output_path = "experiment/temporal_resampling_fdo.nc"
+
+[global_config.environment]
+    class = "DaskEnv"
+    name = "Xarray"
+    [global_config.environment.kwargs]
+        cores = 4
+        local = true
+        memory_limit = "8G"
+        nodes = 1
+        local_directory = './dask_temp'
+
+[global_config.dataset]
+    chunk_layout = "native"
+    chunk_size = "N/A"
+    chunk_number = "N/A"
+    [global_config.dataset.loader]
+        class = "DaskFDODataLoader"
+        name = "FDODataLoader"
+        engine = "netcdf4"
+        catalog = "21.T14995/bc915619-6220-4c01-aa64-0047c1026bae"
+        collection = "cmip6"
+        filetype = "nc"
+        institution = "CMCC"
+        model = "CMCC-ESM2"
+        experiment = "ssp245"
+        variable = "tasmin"
+        frequency = "day"
+        max_items = 1            # >0 keeps the first discovered file only, but the truncation happens after the
+                                 # download: every file of the variable is downloaded (about 1.2 GB per 25 years)
+
+[[configs]]
+[configs.dataset]
+    format = "NetCDF v4 (FDO download)"
+    [configs.dataset.loader]
+        # access = "remote" reads the hrefs in place through netcdf-c byte ranges (#mode=bytes) instead of downloading.
+        access = "download"
+        download_path = "experiment/fdo"

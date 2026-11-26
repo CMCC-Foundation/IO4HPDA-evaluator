@@ -26,6 +26,7 @@ import os
 import re
 import shlex
 from datetime import datetime
+from urllib.parse import urlparse
 
 import requests
 from rocrate.model.computerlanguage import ComputerLanguage
@@ -228,6 +229,7 @@ class HPDACrateDemo:
         prov_pid=None,
         output_names=None,
         hpda_application="xarray",
+        code_urls=None,
     ):
         """Build a Process Run RO-Crate for an HPDA process (currently only Xarray).
 
@@ -237,7 +239,7 @@ class HPDACrateDemo:
             crate_keywords: keywords of the crate (e.g. a list of strings).
             crate_pid: persistent identifier of the crate.
             process_file: path to the Python script of the process, copied as
-                process/process.py.
+                process/process.py unless it is referenced through code_urls.
             process_command: command line used to run the process, in the form
                 "python <script> [arguments]". The arguments are recorded as
                 parameter values of the run, unless config_file is given.
@@ -268,6 +270,13 @@ class HPDACrateDemo:
             output_names: path or list of paths of the output files of the run,
                 copied into the data/ folder.
             hpda_application: HPDA application type, one of PROCESS_APPLICATIONS.
+            code_urls: dict that maps the path of the process script or of a helper
+                script to the permanent URL of the same file (e.g. the permalink of
+                its commit on GitHub). A mapped file is not copied into the crate:
+                it is referenced by URL, with the SHA-256 and the size of the local
+                file so that the content behind the URL can be verified. The caller
+                must make sure that the URL serves the file as it is on disk. Files
+                that are not mapped are copied as usual.
 
         Returns:
             The new HPDACrateDemo instance.
@@ -277,6 +286,7 @@ class HPDACrateDemo:
         """
         if not process_command:
             raise HPDACrateError("process_command argument must be provided")
+        code_urls = cls._check_code_urls(code_urls)
 
         new_crate, entities, start, end = cls._new_crate(
             PROCESS_APPLICATIONS,
@@ -297,6 +307,7 @@ class HPDACrateDemo:
             prov_filename,
             prov_pid,
             output_names,
+            code_urls,
         )
 
         # Add datasets linked to FDO catalog
@@ -312,6 +323,7 @@ class HPDACrateDemo:
             process_commit,
             process_name,
             process_description,
+            code_urls,
         )
 
         # Define process run and argument values
@@ -585,6 +597,54 @@ class HPDACrateDemo:
             )
         return self.crate.add_file(source_path, dest_path=dest_path, properties=properties)
 
+    @staticmethod
+    def _check_code_urls(code_urls):
+        """Validate the code_urls argument and return it with absolute paths as keys.
+
+        Raises:
+            HPDACrateError: if it is not a dict or if a URL is not an absolute http(s) URL.
+        """
+        if not code_urls:
+            return {}
+        if not isinstance(code_urls, dict):
+            raise HPDACrateError(
+                f"code_urls must be a dict of path -> URL, got {type(code_urls).__name__}"
+            )
+        checked = {}
+        for path, url in code_urls.items():
+            parts = urlparse(str(url))
+            if parts.scheme not in ("http", "https") or not parts.netloc:
+                raise HPDACrateError(f"Not an absolute http(s) URL for {path}: {url!r}")
+            checked[os.path.abspath(path)] = url
+        return checked
+
+    def _add_code_file(self, source_path, dest_path, properties, code_urls=None):
+        """Add a source file to the crate: referenced by URL if code_urls maps it, copied otherwise.
+
+        A referenced file is not copied. It is a web-based File entity identified by its URL, built
+        like the datasets of an FDO catalog (_add_fdo_catalog_datasets), with the SHA-256 and the size
+        of the local file. dest_path is only used when the file is copied.
+
+        Raises:
+            HPDACrateError: if the URL, or the dest_path of a copied file, is already used in the crate.
+        """
+        url = (code_urls or {}).get(source_path)
+        if not url:
+            return self._add_crate_file(source_path, dest_path, properties)
+
+        if self.crate.dereference(url) is not None:
+            raise HPDACrateError(f"Cannot add {source_path} as {url}: URL already used in the crate")
+        sha256, size = self._get_checksum_and_size(source_path)
+        entity = self.crate.add(
+            ContextEntity(
+                self.crate,
+                url,
+                properties={**properties, "sha256": sha256, "contentSize": str(size)},
+            )
+        )
+        self.crate.root_dataset.append_to("hasPart", entity)
+        return entity
+
     # ---- Generic entity builders ----
 
     @classmethod
@@ -608,6 +668,7 @@ class HPDACrateDemo:
         prov_filename,
         prov_pid,
         output_names,
+        code_urls=None,
     ):
         """Create the crate and add the general entities shared by workflow and process runs.
 
@@ -654,7 +715,7 @@ class HPDACrateDemo:
 
         # Include helper scripts if defined for the workflow/process (license fixed to same as code for the demonstrator)
         script_files = new_crate._add_helper_scripts(
-            helper_scripts, scripts_repo, scripts_commit, code_license, run_type
+            helper_scripts, scripts_repo, scripts_commit, code_license, run_type, code_urls
         )
 
         # Include the Docker image from the run
@@ -1002,7 +1063,7 @@ class HPDACrateDemo:
 
         return prov_file, start, end
 
-    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, code_license, run_type):
+    def _add_helper_scripts(self, helper_scripts, scripts_repo, scripts_commit, code_license, run_type, code_urls=None):
         # Check if helper scripts are defined and whether it is a single file or a list of files
         if not helper_scripts:
             return None
@@ -1016,7 +1077,7 @@ class HPDACrateDemo:
             _, file_name = os.path.split(v)
             mime_type = self._get_mimetype(v)
             lang = self._add_language(mime_type)
-            script = self._add_crate_file(
+            script = self._add_code_file(
                 v,
                 dest_path=f"{run_type}/{file_name}",
                 properties={
@@ -1026,6 +1087,7 @@ class HPDACrateDemo:
                     "encodingFormat": mime_type,
                     "license": {"@id": code_license.id},
                 },
+                code_urls=code_urls,
             )
             if lang:
                 script["programmingLanguage"] = {"@id": lang.id}
@@ -1359,6 +1421,7 @@ class HPDACrateDemo:
         process_commit=None,
         process_name=None,
         process_description=None,
+        code_urls=None,
     ):
         # Check if process_path exists and it is a Python script
         xarray_script = self._check_file(process_path)
@@ -1373,7 +1436,7 @@ class HPDACrateDemo:
         xarray_lang = self._add_language(mime_type)
 
         # Add the process script itself
-        process = self._add_crate_file(
+        process = self._add_code_file(
             xarray_script,
             dest_path="process/process.py",
             properties={
@@ -1383,6 +1446,7 @@ class HPDACrateDemo:
                 "encodingFormat": mime_type,
                 "license": {"@id": code_license.id}
             },
+            code_urls=code_urls,
         )
         process["programmingLanguage"] = {"@id": xarray_lang.id}
         if process_repo:
@@ -1430,7 +1494,8 @@ class HPDACrateDemo:
                     "instrument": [
                         {"@id": process.id},
                     ],
-                    "description": shlex.join(["python", "process.py", *args]),
+                    # "process.py" when the script is copied in the crate, the real file name when it is referenced by URL
+                    "description": shlex.join(["python", os.path.basename(process.id), *args]),
                     "actionStatus": "CompletedActionStatus", # We assume to store only completed processes
                 },
             )
