@@ -99,7 +99,10 @@ class IO4HPDAFramework:
 
             task.prepare_data()
 
-            task.setup()
+            res = task.setup()
+            if not res:
+                task.teardown()
+                break
             
             task_metrics = []
             
@@ -124,7 +127,11 @@ class IO4HPDAFramework:
                 })
 
                 if j < iterations:
-                    task.clear()
+                    res = task.clear()
+                else:
+                    res = True
+                if not res:
+                    break
 
             print(f"[+] Task {task.task.name} completed")
             print(f"[*] Cleaning up", flush = True)
@@ -141,6 +148,9 @@ class IO4HPDAFramework:
             }
             self.results.append(final_res)
             self._log_to_file()
+
+            if not res:
+                break
 
     def run_matrix_benchmark(self, iterations: int = 1, configs = [], **kwargs):
         self.setup_from_configuration(configs=configs, **kwargs)
