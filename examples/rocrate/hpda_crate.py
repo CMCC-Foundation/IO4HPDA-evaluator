@@ -1025,8 +1025,8 @@ class HPDACrateDemo:
                     prov_datasets[nc_id] = {
                         "name": os.path.basename(nc_path),
                         "path": nc_path,
-                        "sha256": attrs.get("nc:checksum"),
-                        "tracking_id": attrs.get("nc:trackingid"),
+                        "sha256": attrs.get("nc:sha256"),
+                        "trackingId": attrs.get("nc:trackingId"),
                     }
         except (KeyError, TypeError, AttributeError) as e:
             raise HPDACrateError(
@@ -1166,12 +1166,12 @@ class HPDACrateDemo:
 
         datasets = []
         for d in prov_datasets:
-            if not d["tracking_id"]:
+            if "trackingId" not in d:
                 raise HPDACrateError(
                     f"Dataset {d['path']} has no tracking id in {prov_file.source}"
                 )
-            # Drop if present hdl from tracking_id
-            dataset_pid = d["tracking_id"].removeprefix("hdl:")
+            # Drop if present hdl from trackingId
+            dataset_pid = d["trackingId"].removeprefix("hdl:")
             url = f"https://hdl.handle.net/{dataset_pid}"
             dataset = self.crate.add(
                 ContextEntity(
@@ -1180,7 +1180,7 @@ class HPDACrateDemo:
                     properties={
                         "@type": "File",
                         "name": d["name"],
-                        "identifier": d["tracking_id"],
+                        "identifier": d["trackingId"],
                         "includedInDataCatalog": {"@id": fdo_catalog.id}
                     },
                 )
