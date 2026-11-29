@@ -74,7 +74,7 @@ mv $tmp $OutFile
 rm -f $FileName.grid
 rm -f $InFile
 
-ncatted -h -O -a CDI,global,d,, $OutFile
+ncatted -h -O -a CDO,global,d,, $OutFile
 ncatted -h -O -a NCO,global,d,, $OutFile
 ncatted -h -O -a history_of_appended_files,global,d,, $OutFile
 ncatted -h -O -a history,global,d,, $OutFile
