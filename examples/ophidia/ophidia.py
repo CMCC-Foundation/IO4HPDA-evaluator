@@ -91,14 +91,14 @@ class OphidiaTask(IO4HPDATask):
         return record["pid"]
 
 class OphidiaTropicalNights(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", temp_ref: int = 25, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", temp_ref: int = 20, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.measure = measure
         self.output_path = output_path
-        self.temp_ref = temp_ref # 25 °C
+        self.temp_ref = temp_ref # 20 °C
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
