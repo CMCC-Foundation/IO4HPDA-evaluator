@@ -43,19 +43,21 @@ else:
 if catalog.startswith("catalog:"):
     catalog = catalog[8:]
 
+import os, certifi
+os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
+os.environ["SSL_CERT_FILE"] = certifi.where()
+
 import FDO
 fdo = FDO.FDO(catalog)
 fdo.showinfo()
-
-import os
-os.chdir(output_path)
-if output_path[-1] != "/":
-    output_path = output_path + "/"
 
 if show:
     filelist = fdo.showcollectiondata(query)
     print(f"Found {len(filelist)} files")
 else:
+    os.chdir(output_path)
+    if output_path[-1] != "/":
+        output_path = output_path + "/"
     from pathlib import Path
     filelist = fdo.getcollectiondata(query, Path(output_path))
     print(f"Downloaded {len(filelist)} files")
