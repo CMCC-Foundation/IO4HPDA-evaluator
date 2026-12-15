@@ -91,14 +91,14 @@ class OphidiaTask(IO4HPDATask):
         return record["pid"]
 
 class OphidiaTropicalNights(OphidiaTask):
-    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", temp_ref: int = 25, **kwargs):
+    def __init__(self, name: str = 'Task', dataloader: OphidiaDataLoader = None, input_data: list[str] = [], cores: int = 1, threads: int = 1, frags: int = 1, container: str = None, measure: str = None, output_path: str = "/data", temp_ref: int = 20, **kwargs):
         self.cores = cores
         self.threads = threads
         self.frags = frags
         self.container = container
         self.measure = measure
         self.output_path = output_path
-        self.temp_ref = temp_ref # 25 °C
+        self.temp_ref = temp_ref # 20 °C
         super().__init__(name, dataloader, input_data, None, None, **kwargs)
 
     def setup(self, client: Client, **config):
@@ -120,7 +120,7 @@ class OphidiaTropicalNights(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow evaluates the number of tropical nights per year by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         ti = exp.newTask(name="Import data",
@@ -210,7 +210,7 @@ class OphidiaTropicalNightsFDO(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow evaluates the number of tropical nights per year by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data for tropical nights",
@@ -269,7 +269,7 @@ class OphidiaMinMaxScaler(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow re-scales the output data x to (x-min)/(max-min) by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         ti = exp.newTask(name="Import data",
@@ -364,7 +364,7 @@ class OphidiaMinMaxScalerFDO(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow re-scales the output data x to (x-min)/(max-min) by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data for max-min scaler",
@@ -431,7 +431,7 @@ class OphidiaAnomalies(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow evaluates the daily/monthly anomaly by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         top1 = exp.newTask(name="Import future data",
@@ -545,7 +545,7 @@ class OphidiaAnomaliesFDO(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow evaluates the daily/monthly anomaly by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         topg = exp.newTask(name="Get future data for anomalies",
@@ -632,7 +632,7 @@ class OphidiaImport(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow imports a file by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         ti = exp.newTask(name="Import data",
@@ -675,7 +675,7 @@ class OphidiaImportAndReduce(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow imports a file and apply a reduction by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         ti = exp.newTask(name="Import data",
@@ -761,7 +761,7 @@ class OphidiaImportAndReduceFDO(OphidiaTask):
                 author="CMCC",
                 abstract="This workflow searches and imports a dataset from a catalog by using PyOphidia",
                 exec_mode="sync",
-                on_exit="nop",
+                on_exit="oph_fastdelete",
                 nthreads=str(self.threads),
                 ncores=str(self.cores))
         tg = exp.newTask(name="Get data",
@@ -1110,6 +1110,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             print("[*] All the I/O servers are running", flush = True)
         if self.container:
             self.client.submit("oph_createcontainer container=" + self.container + ";dim=time|lat|lon|rlat|rlon|plev;hierarchy=oph_time|oph_base|oph_base|oph_base|oph_base|oph_base;", on_error="skip")
+        return True
 
     def setup(self, **config):
         # config override from config file if set
@@ -1127,7 +1128,7 @@ class OphidiaEnv(IO4HPDAEnvironment):
             self.reboot = config['reboot']
         self.client = Client(server=self.server, read_env=True, project=self.project)
         self.task.setup(self.client, **config)
-        self._load_partition()
+        return self._load_partition()
 
     def teardown(self):
         if self.container:
@@ -1139,9 +1140,10 @@ class OphidiaEnv(IO4HPDAEnvironment):
     def clear(self):
         if self.reboot:
             self.teardown()
-            self._load_partition()
+            return self._load_partition()
         elif self.container:
             self.client.submit("oph_delete cube=[container=" + self.container + "];", on_error="skip")
+        return True
 
     def get_info(self):
         try:

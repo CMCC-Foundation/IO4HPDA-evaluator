@@ -48,6 +48,7 @@ class DaskEnv(IO4HPDAEnvironment):
         _nanny = Nanny(_dask_client.cluster.scheduler.address)
         self.dask_cluster.scale(self.nodes * self.cores)
         _dask_client.wait_for_workers(self.nodes * self.cores)
+        return True
 
     def teardown(self):
         # A task can expose write_output() to store its result: it is called here, after the
