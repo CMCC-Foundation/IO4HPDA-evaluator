@@ -27,6 +27,7 @@ ncpdq -a -lat $OutputFile.tmp $OutputFile
 rm -f $OutputFile.tmp
 
 ncatted -h -O -a CDO,global,d,, $OutputFile
+ncatted -h -O -a CDI,global,d,, $OutputFile
 ncatted -h -O -a NCO,global,d,, $OutputFile
 ncatted -h -O -a history_of_appended_files,global,d,, $OutputFile
 ncatted -h -O -a history,global,d,, $OutputFile
