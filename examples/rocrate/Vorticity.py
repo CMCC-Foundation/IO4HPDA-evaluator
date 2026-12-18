@@ -592,6 +592,7 @@ else:
 # Cella 33 (codice)
 # ======================================================================
 if create_crate:
+    print("🏷️ Building RO-Crate...", flush = True)
     crate_name = "Vorticity computation on climate data"
     crate_description = "Example of RO-Crate demonstrating the vorticity workflow run over CMIP6 climate data"
     crate_keywords = ["Vorticity", "CMIP6", "PyOphidia Workflow"] 
@@ -628,6 +629,7 @@ if create_crate:
         crate.show_all_entities()
         crate.show_entity("workflow/workflow.json")
         crate.write_crate(crate_path, compressed = crate_compressed)
+        print("✅ RO-Crate saved", flush = True)
     except HPDACrateError as e:
         print(f"⛔ RO-Crate creation failed: {e}")
         create_crate = False
@@ -688,6 +690,7 @@ else:
 # ======================================================================
 if check_crate:
     backup_file = "backup.nc"
+    print(f"🏷️ Building backup of {backup_file}...", flush = True)
     if struct_is_equal:
         with zipfile.ZipFile(workflow_output, "r") as zf:
             name = next((n for n in zf.namelist() if n.endswith(".nc")), None)
@@ -713,10 +716,12 @@ if check_crate:
 # ======================================================================
 if create_crate and check_crate:
     try:
+        print("🏷️ Opening RO-Crate...", flush = True)
         crate = HPDACrateDemo.from_file(crate_object if crate_compressed else crate_path)
         crate.show_environment()
+        print("✅ RO-Crate opened", flush = True)
     except HPDACrateError as e:
-        print(f"RO-Crate loading failed: {e}")
+        print(f"⛔ RO-Crate loading failed: {e}")
         create_crate = False
         check_crate = False
 
@@ -737,6 +742,7 @@ if create_crate and crate_compressed and check_crate:
 # Cella 42 (codice)
 # ======================================================================
 if create_crate and check_crate:
+    print("🏷️ Loading workflow...", flush = True)
     wf = crate.get_entity("workflow/workflow.json")
     params = sorted((crate.get_entity(p["@id"]) for p in wf["input"]), key=lambda p: p["position"])
     args = []
@@ -744,6 +750,7 @@ if create_crate and check_crate:
         v = crate.get_entity(p["workExample"]["@id"])
         args.append(v.get("value") or v["identifier"])
     workflow = Workflow(Experiment.load(os.path.join(crate_path, wf["@id"])))
+    print("🏷️ Submitting workflow...", flush = True)
     workflow.submit(*args)
 
 # ======================================================================
@@ -774,6 +781,7 @@ if create_crate and check_crate:
 # ======================================================================
 if check_crate:
     current_file = "current.nc"
+    print(f"🏷️ Extracting of {current_file}...", flush = True)
     if struct_is_equal:
         with zipfile.ZipFile(workflow_output, "r") as zf:
             name = next((n for n in zf.namelist() if n.endswith(".nc")), None)
@@ -793,37 +801,55 @@ if check_crate:
 # Cella 47 (codice)
 # ======================================================================
 if check_crate:
+    print("🏷️ Comparing output files...", flush = True)
+    result = True
+    
     import xarray as xr
     
     ds1 = xr.open_dataset(backup_file)
     ds2 = xr.open_dataset(current_file)
     
     # 1. Compare structure (dimensions and variable names)
-    print("Dimensions equal:", dict(ds1.sizes) == dict(ds2.sizes))
-    print("Variables equal:", set(ds1.variables) == set(ds2.variables))
+    check = dict(ds1.sizes) == dict(ds2.sizes)
+    print("Dimensions equal:", check, flush = True)
+    result = result and check
+    check = set(ds1.variables) == set(ds2.variables)
+    print("Variables equal:", check, flush = True)
+    result = result and check
     
     # 2. Compare global attributes
-    print("Global attributes equal:", ds1.attrs == ds2.attrs)
+    check = ds1.attrs == ds2.attrs
+    print("Global attributes equal:", check, flush = True)
+    result = result and check
     
     # 3. Compare values, variable by variable
     for name in ds1.variables:
         if name not in ds2.variables:
             print(f"'{name}' is missing in the second file")
+            result = False
             continue
         a = ds1[name]
         b = ds2[name]
         if a.shape != b.shape:
             print(f"'{name}': different shape {a.shape} vs {b.shape}")
+            result = False
             continue
         # xarray handles NaN and non-numeric dtypes correctly
         equal = a.equals(b)
         print(f"'{name}' equal: {equal}")
     
     # Or, in a single statement:
-    print("Datasets identical:", ds1.identical(ds2))
+    check = ds1.identical(ds2)
+    print("Datasets identical:", check, flush = True)
+    result = result and check
     
     ds1.close()
     ds2.close()
+    
+    if result:
+        print("✅ Output files are equal", flush = True)
+    else:
+        print("⛔ Output files are different", flush = True)
 
 # ======================================================================
 # Cella 48 (markdown)
