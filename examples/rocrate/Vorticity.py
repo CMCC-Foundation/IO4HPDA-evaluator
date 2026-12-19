@@ -50,7 +50,7 @@ crate_compressed = True
 publish_on_zenodo = False
 check_crate = True
 yprov_endpoint = "https://yprovstore.cmcc.it/"
-zenodo_endpoint = 'https://zenodo.org/api/deposit/depositions'
+zenodo_endpoint = "https://zenodo.org/api/deposit/depositions"
 
 # ======================================================================
 # Cella 6 (codice)
@@ -666,7 +666,7 @@ else:
             'upload_type': 'dataset',
             'description': crate_description + ' (provenance document PID is ' + provenance_pid + ')',
             'creators': [
-                {'name': 'Cosimo Palazzo', 'affiliation': 'CMCC Foundation - Euro-Mediterranean Center on Climate Change'}
+                {'name': 'Author', 'affiliation': 'CMCC Foundation - Euro-Mediterranean Center on Climate Change'}
             ]
         }
     }
